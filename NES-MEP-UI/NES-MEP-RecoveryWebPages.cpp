@@ -6,11 +6,30 @@
 #include "NES-MEP-RecoveryWebPages.h"
 
 extern WebServer MyWebServer;
+extern long SecretLoginSession;
+extern boolean APMode;
+extern char user_password[];
 
 File RecoveryFile; // Need to be global so it can be used between calls to HandleFirmwareUpload()
+boolean RecoveryUploadRejected = false;
+
+boolean RecoveryUploadAllowed()
+{
+  return APMode || (String(user_password) == "") || (MyWebServer.arg("LoginSession") == String(SecretLoginSession));
+}
 
 void FormatSPIFFS()
 {
+  if (!RecoveryUploadAllowed())
+  {
+    MyWebServer.send(401, "text/plain", "Unauthorized");
+    return;
+  }
+  if (MyWebServer.arg("confirm") != "format")
+  {
+    MyWebServer.send(400, "text/plain", "Missing confirm=format");
+    return;
+  }
   Serial.printf("Format SPIFF: %i\r\n",  SPIFFS.format());
   MyWebServer.sendHeader("Location", "/recovery"); // Redirect the client to the success page
   MyWebServer.send(303);
@@ -22,7 +41,7 @@ void RemoveAllWWWFiles()
   File DeleteFile = root.openNextFile();
   while (DeleteFile)
   {
-    if (String(DeleteFile.name()).startsWith("/www_"))
+    if (strncmp(DeleteFile.name(), "/www_", 5) == 0)
     {
       Serial.printf("  Removing: %s\r\n", DeleteFile.name());
       SPIFFS.remove(DeleteFile.name());
@@ -75,57 +94,38 @@ void SplitAllWWWFiles()
 void HandleStaticRecovery()
 {
   const char StaticRecoveryIndex[] PROGMEM = R"rawliteral(
-    <html>
-      <body>
-        <H1>ESP32 MEP Recovery and update</H1>
-        This upload supports both firmware files (.bin-files) and html files (.wwws-files).<br>
-        Please always upload both in that order (.bin, then .wwws) when updating.<br><br>
-        1. <a href='/formatSPIFFS'>Optional: Format SPIFFS (ESP32 SPI File System)</a><br><br>
-        <form method='post' enctype='multipart/form-data' action='/recovery'>
-          2. <input type='file' name='recoveryFile' accept='.wwws,.bin'><br><br>
-          3. <input class='button' type='submit' value='Upload'>
-        </form>
-        <script>
-          function sub(obj){
-            var fileName = obj.value.split('\\\\');
-            document.getElementById('file-input').innerHTML = '   '+ fileName[fileName.length-1];
-          };
-          
-          $('form').submit(function(e){
-            e.preventDefault();
-            var form = $('#upload_form')[0];
-            var data = new FormData(form);
-            $.ajax({
-              url: '/recovery',
-              type: 'POST',
-              data: data,
-              contentType: false,
-              processData:false,
-              xhr:function(){
-                var xhr = new window.XMLHttpRequest();
-                xhr.upload.addEventListener('progress', function(evt){
-                  if (evt.lengthComputable) {
-                    var per = evt.loaded / evt.total;
-                    $('#prg').html('progress: ' + Math.round(per*100) + '%');
-                    $('#bar').css('width',Math.round(per*100) + '%');
-                  }
-                }, false);
-                return xhr;
-              },
-              success:function(d, s){
-                console.log('success!');
-                window.location.replace("/");
-              },
-              error:function (a, b, c){
-              }
-            });
-          });
-        </script>
-        <br><div id='prg'></div><br>
-        4a. <a href='/recovery'>When the upload of the bin file is done, wait a few seconds and then click this line to reload!</a><br><br>
-        4b. <a href='/'>When the upload of the wwws file is done, wait a few seconds and then click this line to reload!</a><br>
-      <body>
-    <html>
+<!doctype html>
+<html lang='en'>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>ESP32 MEP Recovery</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:rgba(15,23,42,.92);--line:rgba(148,163,184,.24);--text:#e5eefc;--muted:#94a3b8;--accent:#38bdf8;--ok:#34d399;--warn:#f59e0b}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top left,rgba(56,189,248,.2),transparent 32rem),linear-gradient(135deg,#07111f,#0f172a 50%,#111827);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}.wrap{width:min(760px,calc(100% - 28px));margin:0 auto;padding:28px 0 46px}.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px}.eyebrow{color:#22d3ee;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:800;margin:0 0 7px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:0 0 10px}.muted{color:var(--muted)}.notice{border-left:4px solid var(--warn);padding:12px 14px;border-radius:14px;background:rgba(245,158,11,.1);color:#fde68a}.button,input[type=submit],#file-label{border:1px solid rgba(56,189,248,.34);border-radius:999px;background:rgba(14,165,233,.12);color:#e0f2fe;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;font-weight:700}#file-label{width:100%;justify-content:flex-start;border-radius:14px;margin:12px 0}#prgbar{height:12px;border-radius:999px;overflow:hidden;background:rgba(148,163,184,.22);margin-top:12px}#bar{height:12px;width:0;background:linear-gradient(90deg,var(--accent),var(--ok))}a{color:#7dd3fc;text-decoration:none}
+  </style>
+</head>
+<body>
+  <main class='wrap'>
+    <p class='eyebrow'>Recovery</p>
+    <h1>ESP32 MEP recovery and update</h1>
+    <p class='muted'>Upload firmware <code>.bin</code> first, wait for reboot and verify live meter data, then upload web bundle <code>.wwws</code>.</p>
+    <section class='card'>
+      <p class='notice'>Optional: format SPIFFS only when intentionally rebuilding the web filesystem.</p><form method='post' action='/formatSPIFFS' id='format_form' onsubmit="return confirm('Format SPIFFS?')"><input type='hidden' name='confirm' value='format'><input class='button' type='submit' value='Format SPIFFS'></form>
+      <form method='post' enctype='multipart/form-data' action='/recovery' id='upload_form'>
+        <input type='file' name='recoveryFile' id='file' style='display:none' accept='.wwws,.bin'>
+        <label id='file-label' for='file'>Choose .bin or .wwws file...</label>
+        <input class='button' type='submit' value='Upload'>
+      </form>
+      <div id='prg' class='muted'></div>
+      <div id='prgbar'><div id='bar'></div></div>
+      <p class='muted'>After firmware upload: wait a few seconds, then reload <a href='/recovery'>Recovery</a>. After web bundle upload: open <a href='/'>Home</a>.</p>
+    </section>
+  </main>
+  <script>
+    (function(){var f=document.getElementById('file'),l=document.getElementById('file-label'),form=document.getElementById('upload_form'),fmt=document.getElementById('format_form'),p=document.getElementById('prg'),b=document.getElementById('bar');if(location.search){form.action='/recovery'+location.search;fmt.action='/formatSPIFFS'+location.search;}f.addEventListener('change',function(){l.textContent=f.files&&f.files[0]?f.files[0].name:'Choose .bin or .wwws file...'});form.addEventListener('submit',function(e){e.preventDefault();if(!f.files||!f.files[0]){p.textContent='Select a file first.';return;}var x=new XMLHttpRequest();x.open('POST',location.pathname+location.search);x.upload.addEventListener('progress',function(evt){if(evt.lengthComputable){var pct=Math.round(evt.loaded/evt.total*100);p.textContent='progress: '+pct+'%';b.style.width=pct+'%';}});x.onload=function(){p.textContent=x.status>=200&&x.status<400?'Upload accepted. Follow the reload instructions above.':'Upload failed: HTTP '+x.status;};x.onerror=function(){p.textContent='Upload failed: network error';};x.send(new FormData(form));});})();
+  </script>
+</body>
+</html>
   )rawliteral";
 
   Serial.printf("Recovery page opened. Awaiting file upload...\r\n");
@@ -136,9 +136,16 @@ void HandleStaticRecovery()
 void HandleFirmwareUpload()
 {
   HTTPUpload& upload = MyWebServer.upload();
+  if (!RecoveryUploadAllowed())
+  {
+    if (upload.status == UPLOAD_FILE_START)
+      Serial.printf("Rejected unauthorized upload on %s\r\n", MyWebServer.uri().c_str());
+    return;
+  }
   String filename = upload.filename;
   if (upload.status == UPLOAD_FILE_START)
   {
+    RecoveryUploadRejected = false;
     if (filename.endsWith(String(".bin")))
     {
       filename = "/update.bin";
@@ -154,13 +161,15 @@ void HandleFirmwareUpload()
     }
     else
     {
+      RecoveryUploadRejected = true;
       Serial.printf("HandleFirmwareUpload/Could not identify file from filename: %s!!!\r\n", filename.c_str());
-      MyWebServer.send(500, "text/plain", "500: Unknown file received!!!");
       return;
     }
   }
   else if (upload.status == UPLOAD_FILE_WRITE)
   {
+    if (RecoveryUploadRejected)
+      return;
     if (filename.endsWith(String(".bin")))
     {
       // flashing firmware to ESP
@@ -177,6 +186,11 @@ void HandleFirmwareUpload()
   }
   else if (upload.status == UPLOAD_FILE_END)
   {
+    if (RecoveryUploadRejected)
+    {
+      MyWebServer.send(400, "text/plain", "Unsupported upload file type");
+      return;
+    }
     if (filename.endsWith(String(".bin")))
     {
       if (Update.end(true)) //true to set the size to the current progress
@@ -184,7 +198,7 @@ void HandleFirmwareUpload()
         Serial.printf("Update Success: %u\r\nRebooting...\r\n", upload.totalSize);
         MyWebServer.sendHeader("Location", "/recovery"); // Redirect the client to the success page
         MyWebServer.send(303);
-        delay(1000);
+        delay(300);
         ESP.restart();
       }
       else
@@ -223,11 +237,21 @@ void SetupRecoveryWebPages()
   });
   
   MyWebServer.on("/recovery",     HTTP_POST, []() {
+    if (!RecoveryUploadAllowed())
+    {
+      MyWebServer.send(401, "text/plain", "Unauthorized");
+      return;
+    }
+    if (RecoveryUploadRejected)
+    {
+      MyWebServer.send(400, "text/plain", "Unsupported upload file type");
+      return;
+    }
     MyWebServer.send(200);     // Send status 200 (OK) to tell the client we are ready to receive
   },
   HandleFirmwareUpload); // Receive and save the file
   
-  MyWebServer.on("/formatSPIFFS", HTTP_GET,  []() {
+  MyWebServer.on("/formatSPIFFS", HTTP_POST, []() {
     FormatSPIFFS();
   });
 }

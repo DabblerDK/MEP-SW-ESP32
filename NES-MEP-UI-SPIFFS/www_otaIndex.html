@@ -1,58 +1,70 @@
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-		<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<form method="POST" action="#" enctype="multipart/form-data" id="upload_form">
-			<input type="file" name="recoveryFile" id="file" onchange="sub(this)" style=display:none accept=".wwws,.bin">
-			<label id="file-input" for="file">   Choose file...</label>
-			<input type="submit" class=btn value="Update">
-			<br><br>
-			<div id="prg"></div>
-			<br><div id="prgbar"><div id="bar"></div></div><br>
-		</form>
-		<script>
-			function sub(obj){
-				var fileName = obj.value.split("\\\\");
-				document.getElementById("file-input").innerHTML = "   "+ fileName[fileName.length-1];
-			};
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Upload</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">OTA</p>
+        <h1>Upload firmware or web bundle</h1>
+        <p class="muted">Use firmware <code>.bin</code> first, verify reboot/live data, then upload <code>.wwws</code>.</p>
+      </div>
+      <span class="badge">Field: recoveryFile</span>
+    </section>
 
-			$("form").submit(function(e){
-				e.preventDefault();
-				var form = $("#upload_form")[0];
-				var data = new FormData(form);
-				
-				$.ajax({
-					url: "/updateFirmware?LoginSession=###LoginSession###",
-					type: "POST",
-					data: data,
-					contentType: false,
-					processData:false,
-					
-					xhr: function(){
-						var xhr = new window.XMLHttpRequest();
-						xhr.upload.addEventListener("progress", function(evt) {
-							if (evt.lengthComputable) {
-								var per = evt.loaded / evt.total;
-								$("#prg").html("progress: " + Math.round(per*100) + "%");
-								$("#bar").css("width",Math.round(per*100) + "%");
-							}
-						}, false);
-						return xhr;
-					},
-					
-					success:function(d, s) {
-						console.log("success!");
-						window.location.replace("/");
-					},
-					
-					error: function (a, b, c) {
-					}
-				});
-			});
-		</script>
-	</body>
-</html>
+    <form method="POST" action="#" enctype="multipart/form-data" id="upload_form" class="form-card">
+      <p class="notice">Firmware upload restarts the device. Web bundle upload replaces SPIFFS pages.</p>
+      <input type="file" name="recoveryFile" id="file" style="display:none" accept=".wwws,.bin">
+      <label id="file-input" for="file">Choose .bin or .wwws file...</label>
+      <input type="submit" class="btn" value="Upload">
+      <div id="prg"></div>
+      <div id="prgbar"><div id="bar"></div></div>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var fileInput = document.getElementById('file');
+      var label = document.getElementById('file-input');
+      var form = document.getElementById('upload_form');
+      var prg = document.getElementById('prg');
+      var bar = document.getElementById('bar');
+      fileInput.addEventListener('change', function () {
+        label.textContent = fileInput.files && fileInput.files[0] ? fileInput.files[0].name : 'Choose .bin or .wwws file...';
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!fileInput.files || !fileInput.files[0]) {
+          prg.textContent = 'Select a file first.';
+          return;
+        }
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/updateFirmware?LoginSession=###LoginSession###');
+        xhr.upload.addEventListener('progress', function (evt) {
+          if (evt.lengthComputable) {
+            var pct = Math.round((evt.loaded / evt.total) * 100);
+            prg.textContent = 'progress: ' + pct + '%';
+            bar.style.width = pct + '%';
+          }
+        });
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 400) {
+            prg.textContent = 'Upload complete. Reloading...';
+            window.location.replace('/?LoginSession=###LoginSession###');
+          } else {
+            prg.textContent = 'Upload failed: HTTP ' + xhr.status;
+          }
+        };
+        xhr.onerror = function () { prg.textContent = 'Upload failed: network error'; };
+        xhr.send(new FormData(form));
+      });
+    })();
+  </script>
+</body>
 </html>

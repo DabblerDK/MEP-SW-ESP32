@@ -501,6 +501,7 @@ void loop(void) {
 
 void MqttSetup() {
   mqttclient.setServer(mqtt_server, 1883);
+  mqttclient.setSocketTimeout(2);
   MqttConnect();
 
 }
@@ -519,7 +520,7 @@ void MqttConnect() {
     localMqttUser.trim(); //remove spaces
     
     char will_topic[100];
-    sprintf(will_topic, "%s/lwt", mqtt_topic);
+    snprintf(will_topic, sizeof(will_topic), "%s/lwt", mqtt_topic);
     if (localMqttUser.isEmpty())
     {
       Serial.printf("mqtt connect without credentials\r\n");
@@ -551,8 +552,8 @@ void MqttReadSendSensorData() {
 
   Serial.printf("Is connected to mqtt: %d\r\n", mqttclient.connected());
 
-  sprintf(mqtt_topic_data, "%s/sensors/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/sensors/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"L1_RMS_A\":%lu,\"L2_RMS_A\":%lu,\"L3_RMS_A\":%lu,\
 \"L1_RMS_V\":%lu,\"L2_RMS_V\":%lu,\"L3_RMS_V\":%lu,\
 \"L1_PF_Fac\":%lu,\"L2_PF_Fac\":%lu,\"L3_PF_Fac\":%lu,\
@@ -565,7 +566,7 @@ void MqttReadSendSensorData() {
   );
 
   Serial.printf("Is connected to mqtt: %d\r\n", mqttclient.connected());
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
 
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
@@ -574,14 +575,14 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionTotal/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionTotal/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Fwd_Act_Wh\":%lu,\"Rev_Act_Wh\":%lu\
 }",\
       ConsumptionData.BT23_Fwd_Act_Wh, ConsumptionData.BT23_Rev_Act_Wh
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -589,8 +590,8 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionFwd/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionFwd/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Fwd_W\":%lu,\
 \"Fwd_Avg_W\":%lu,\
 \"L1_Fwd_W\":%lu,\"L2_Fwd_W\":%lu,\"L3_Fwd_W\":%lu,\
@@ -602,7 +603,7 @@ void MqttReadSendSensorData() {
   ConsumptionData.BT28_Fwd_Avg_W_L1, ConsumptionData.BT28_Fwd_Avg_W_L2, ConsumptionData.BT28_Fwd_Avg_W_L3
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -610,8 +611,8 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionRev/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionRev/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Rev_W\":%lu,\
 \"Rev_Avg_W\":%lu,\
 \"L1_Rev_W\":%lu,\"L2_Rev_W\":%lu,\"L3_Rev_W\":%lu,\
@@ -623,7 +624,7 @@ void MqttReadSendSensorData() {
   ConsumptionData.BT28_Rev_Avg_W_L1, ConsumptionData.BT28_Rev_Avg_W_L2, ConsumptionData.BT28_Rev_Avg_W_L3
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -632,14 +633,14 @@ void MqttReadSendSensorData() {
   }
 
 
-  sprintf(mqtt_topic_data, "%s/frequency/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/frequency/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Freq_mHz\":%lu\
 }",\
      ConsumptionData.BT28_Freq_mHz
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }

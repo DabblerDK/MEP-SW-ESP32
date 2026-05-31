@@ -1,58 +1,54 @@
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<h2 style="text-align: center;"><font color="white">All information from the MEP, will be delivered on the following topic with the following content, all JSON formatted.</font></h2>
-		<table>
-			<tr>
-				<th>Topic</th>
-				<th>Information</th>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/frequency/mydatajson</td>
-				<td>Grid frequency in mHz</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionFwd/mydatajson</td>
-				<td>
-				Fwd_W: Total power consumption [W]<br>
-				Fwd_Avg_W: Total average power consumption for the past ? seconds [W]<br>
-				L[1,2,3]_Fwd_W: Power consumption on each phase [W]<br>
-				L[1,2,3]_Fwd_Avg_W: Average power consumption for the past ? seconds [W]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionRev/mydatajson</td>
-				<td>
-				Rev_W: Total power production [W]<br>
-				Rev_Avg_W: Total average power production for the past ? seconds [W]<br>
-				L[1,2,3]_Rev_W: Power production on each phase [W]<br>
-				L[1,2,3]_Rev_Avg_W: Average power production for the past ? seconds [W]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionTotal/mydatajson</td>
-				<td>
-				Fwd_Act_Wh: Last state of total energy consumption [Wh]<br>
-				Rev_Act_Wh: Last state of total energy production [Wh]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/sensors/mydatajson</td>
-				<td>
-				L[1,2,3]_RMS_A: Current in each phase [mA]<br>
-				L[1,2,3]_RMS_V: Voltage on each phase [mV]<br>
-				L[1,2,3]_PF_Fac: Power Factor on each phase [CosPhi]<br>
-				ExportReactive_VAr: Current export of VAr<br>
-				ImportReative_VAr: Current import of VAr
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/lwt/</td>
-				<td>Last will topic, to give information if sensor has lost connection to MQTT broker</td>
-			</tr>
-		</table>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP MQTT Info</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">MQTT reference</p>
+        <h1>Published topics</h1>
+        <p class="muted">All values are JSON formatted under the configured topic prefix.</p>
+      </div>
+      <span class="badge">Prefix: ###mqtt_topic###</span>
+    </section>
+
+    <section class="panel">
+      <div class="table-wrap">
+        <table>
+          <tr><th>Topic</th><th>Information</th></tr>
+          <tr>
+            <td><code>###mqtt_topic###/frequency/mydatajson</code></td>
+            <td>Grid frequency in mHz.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionFwd/mydatajson</code></td>
+            <td>Fwd_W total consumption [W], Fwd_Avg_W average [W], L1/L2/L3 forward phase power and averages.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionRev/mydatajson</code></td>
+            <td>Rev_W total production [W], Rev_Avg_W average [W], L1/L2/L3 reverse phase power and averages.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionTotal/mydatajson</code></td>
+            <td>Fwd_Act_Wh total energy consumption [Wh], Rev_Act_Wh total energy production [Wh].</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/sensors/mydatajson</code></td>
+            <td>L1/L2/L3 current [mA], voltage [mV], power factor, and reactive import/export values.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/lwt/</code></td>
+            <td>Last-will topic for MQTT broker connection state.</td>
+          </tr>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
 </html>

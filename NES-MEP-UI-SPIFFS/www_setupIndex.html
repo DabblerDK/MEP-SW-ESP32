@@ -1,36 +1,71 @@
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<form method="GET" name=setupForm action="/SavePreferencesAndRestart">
-			<input name=LoginSession type=hidden value=###LoginSession###>
-			<h1>ESP32-MEP Setup</h1>
-			WIFI SSID and password:<br>
-			<input name=ssid maxlength="33" placeholder=SSID value="###wifi_ssid###">
-			<input name=pwd maxlength="65" placeholder=Password type=Password value="###wifi_pwd###">
-			<br>
-			User login and password:<br>
-			<input name=userlogin maxlength="33" placeholder=Login value="###user_login###">
-			<input name=userpwd maxlength="65" placeholder=Password type=Password value="###user_pwd###">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Configure</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Device setup</p>
+        <h1>Configure</h1>
+        <p class="muted">Network, web login, meter key, and MQTT settings. Saving restarts the ESP32.</p>
+      </div>
+      <span class="badge">MQTT: ###mqtt_connection_state_text###</span>
+    </section>
 
-			<br>
-			<br>
-			MEP key for power meter:<br>
-			<input name=mepkey placeholder="MEP Key as ASCII String (20 characters), no spaces" type=Password value="###mep_key###">
-			<br>
-			<h1>MQTT Setup</h1>
-			MQTT topic, server, user login and password:<br>
-			MQTT Connection state: ###mqtt_connection_state_text###<br>
-			<a href="/infoMqtt?LoginSession=###LoginSession###" target="_blank">MQTT information</a>
-			<input name=mqttenable value="###mqtt_enable###">1 for enable and 0 for disable
-			<input name=mqtttopic maxlength="25" placeholder=Topic value="###mqtt_topic###">
-			<input name=mqttserver maxlength="15" placeholder=ServerIP value="###mqtt_server###">
-			<input name=mqttuser maxlength="33" placeholder=Username value="###mqtt_user###">
-			<input name=mqttpassword maxlength="65" placeholder=Password type=Password value="###mqtt_password###">
-			<br>
-			<input type=submit value="Save and restart">
-		</form>
-	</body>
+    <form method="POST" name="setupForm" action="/SavePreferencesAndRestart">
+      <input name="LoginSession" type="hidden" value="###LoginSession###">
+      <div class="grid two">
+        <section class="card">
+          <p class="eyebrow">WiFi</p>
+          <h2>Network</h2>
+          <label for="ssid">SSID</label>
+          <input id="ssid" name="ssid" maxlength="33" placeholder="SSID" value="###wifi_ssid###">
+          <label for="pwd">WiFi password</label>
+          <input id="pwd" name="pwd" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Web access</p>
+          <h2>Login</h2>
+          <label for="userlogin">User login</label>
+          <input id="userlogin" name="userlogin" maxlength="33" placeholder="Login" value="###user_login###">
+          <label for="userpwd">User password</label>
+          <input id="userpwd" name="userpwd" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Meter</p>
+          <h2>MEP key</h2>
+          <label for="mepkey">Power meter key</label>
+          <input id="mepkey" name="mepkey" placeholder="Leave blank to keep configured" type="password">
+          <p class="help">Used only by the device to sign MEP requests.</p>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">MQTT</p>
+          <h2>Broker</h2>
+          <p class="help"><a href="/infoMqtt?LoginSession=###LoginSession###" target="_blank">Open MQTT topic reference</a></p>
+          <label for="mqttenable">Enable MQTT</label>
+          <input id="mqttenable" name="mqttenable" value="###mqtt_enable###" placeholder="1 = enable, 0 = disable">
+          <label for="mqtttopic">Topic prefix</label>
+          <input id="mqtttopic" name="mqtttopic" maxlength="25" placeholder="Topic" value="###mqtt_topic###">
+          <label for="mqttserver">Server IP</label>
+          <input id="mqttserver" name="mqttserver" maxlength="15" placeholder="Server IP" value="###mqtt_server###">
+          <label for="mqttuser">Username</label>
+          <input id="mqttuser" name="mqttuser" maxlength="33" placeholder="Username" value="###mqtt_user###">
+          <label for="mqttpassword">MQTT password</label>
+          <input id="mqttpassword" name="mqttpassword" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+      </div>
+      <p class="notice" style="margin-top:16px">Saving writes preferences and restarts the ESP32.</p>
+      <input type="submit" value="Save and restart">
+    </form>
+  </main>
+</body>
 </html>

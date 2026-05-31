@@ -1,431 +1,673 @@
 /www_dashIndex.html
-<html>
-  <head>
-    <link rel="stylesheet" type="text/css" href="style.css">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Power Dashboard</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --bg2: #0b1628;
+      --panel: #101e33;
+      --panel2: #13243d;
+      --line: rgba(148, 163, 184, 0.22);
+      --text: #e5eefb;
+      --muted: #94a3b8;
+      --soft: #cbd5e1;
+      --green: #2dd4bf;
+      --blue: #60a5fa;
+      --amber: #f59e0b;
+      --red: #fb7185;
+      --violet: #a78bfa;
+      --shadow: 0 20px 50px rgba(0,0,0,.25);
+      --radius: 22px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+    body {
+      background:
+        radial-gradient(circle at top left, rgba(45, 212, 191, .18), transparent 32rem),
+        radial-gradient(circle at top right, rgba(96, 165, 250, .16), transparent 34rem),
+        linear-gradient(135deg, #050a13 0%, var(--bg) 45%, #081527 100%);
+      padding: 16px;
+    }
+    a { color: inherit; }
 
-    <!-- https://www.jqueryscript.net/demo/jQuery-jQuery-UI-Plugin-For-Seven-Segment-Indicator-sevenSeg-js/ -->	
-	<script src="http://ajax.googleapis.com/ajax/libs/jquery/2.0.2/jquery.min.js"></script>
-    <script src="http://ajax.googleapis.com/ajax/libs/jqueryui/1.10.3/jquery-ui.min.js"></script>
-	<script src="http://ajax.aspnetcdn.com/ajax/knockout/knockout-2.2.1.js"></script>
-    <script src="sevenSeg.js"></script>
-	
-	<!-- //https://developers.google.com/chart/interactive/docs/gallery/gauge -->
-    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
-    <script type="text/javascript">
-      google.charts.load('current', {'packages':['gauge']});
-      google.charts.setOnLoadCallback(drawChart);
+    /* Modernize the existing injected menu without changing its links/session placeholders. */
+    #header {
+      width: min(1180px, 100%);
+      margin: 0 auto 14px auto !important;
+      border: 1px solid var(--line) !important;
+      border-collapse: separate !important;
+      border-spacing: 0 !important;
+      border-radius: 18px !important;
+      overflow: hidden;
+      background: rgba(16, 30, 51, .74) !important;
+      color: var(--soft) !important;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+    #header td {
+      border: 0 !important;
+      background: transparent !important;
+      color: var(--soft) !important;
+      font-size: 12px !important;
+      white-space: nowrap;
+      padding: 10px 8px !important;
+      margin: 0 !important;
+    }
+    #header a { color: var(--text); text-decoration: none; }
+    #header a:hover { color: var(--green); }
 
-      function drawChart() {
-        var data_Fwd_TotalW = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1L2L3', 0]
-        ]);
+    .mep-shell { width: min(1180px, 100%); margin: 0 auto; display: grid; gap: 14px; }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(16,30,51,.94), rgba(11,22,40,.92));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .hero-main { padding: clamp(18px, 3vw, 30px); display: grid; gap: 22px; }
+    .eyebrow { color: var(--green); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; }
+    h1 { margin: 0; font-size: clamp(30px, 7vw, 70px); line-height: .92; letter-spacing: -.06em; }
+    .lede { margin: 0; max-width: 62ch; color: var(--muted); line-height: 1.55; }
+    .status-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      min-height: 34px; padding: 7px 11px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(255,255,255,.045);
+      color: var(--soft); font-size: 13px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(45,212,191,.12); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 0 5px rgba(245,158,11,.12); }
 
-        var data_Fwd_W = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1', 0],
-          ['L2', 0],
-          ['L3', 0]
-        ]);
+    .live-card { padding: 20px; display: grid; align-content: space-between; gap: 18px; }
+    .metric-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .13em; font-weight: 800; }
+    .big-power { font-size: clamp(48px, 9vw, 96px); font-weight: 850; line-height: .9; letter-spacing: -.07em; }
+    .unit { color: var(--muted); font-size: .35em; letter-spacing: -.02em; margin-left: 6px; }
+    .delta { color: var(--muted); line-height: 1.45; }
 
-        var data_Rev_TotalW = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1L2L3', 0]
-        ]);
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .span-8 { grid-column: span 8; }
+    .span-6 { grid-column: span 6; }
+    .span-4 { grid-column: span 4; }
+    .span-12 { grid-column: span 12; }
+    .section { padding: 18px; display: grid; gap: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+    .section h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+    .subtle { color: var(--muted); font-size: 13px; }
 
-        var data_Rev_W = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1', 0],
-          ['L2', 0],
-          ['L3', 0]
-        ]);
+    .counter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .counter {
+      padding: 16px; border: 1px solid var(--line); border-radius: 18px;
+      background: rgba(255,255,255,.035);
+    }
+    .counter .value { margin-top: 8px; font-size: clamp(24px, 4vw, 38px); font-weight: 800; letter-spacing: -.04em; }
+    .counter.forward .value { color: #fecaca; }
+    .counter.reverse .value { color: #86efac; }
 
-        var data_Freq_mHz = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['Hz', 0]
-        ]);
+    .phase-list { display: grid; gap: 12px; }
+    .phase-row { display: grid; grid-template-columns: 42px 1fr 82px; gap: 10px; align-items: center; }
+    .phase-name { color: var(--soft); font-weight: 800; }
+    .track { height: 12px; border-radius: 99px; overflow: hidden; background: rgba(148,163,184,.15); }
+    .fill { height: 100%; width: var(--w, 0%); border-radius: inherit; background: linear-gradient(90deg, var(--green), var(--blue)); transition: width .35s ease; }
+    .fill.rev { background: linear-gradient(90deg, var(--amber), var(--red)); }
+    .phase-value { color: var(--soft); font-variant-numeric: tabular-nums; text-align: right; }
 
-        var data_RMS_A = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1', 0],
-          ['L2', 0],
-          ['L3', 0]
-        ]);
+    .gauge-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
+    .ring {
+      --p: 0%; --c: var(--green);
+      width: 150px; aspect-ratio: 1; border-radius: 50%;
+      display: grid; place-items: center;
+      background: conic-gradient(var(--c) var(--p), rgba(148,163,184,.15) 0);
+      position: relative;
+    }
+    .ring::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); }
+    .ring strong { position: relative; z-index: 1; font-size: 24px; letter-spacing: -.04em; }
+    .ring span { position: relative; z-index: 1; display: block; color: var(--muted); font-size: 11px; text-align: center; }
 
-        var data_RMS_V = google.visualization.arrayToDataTable([
-          ['Label', 'Value'],
-          ['L1', 0],
-          ['L2', 0],
-          ['L3', 0]
-        ]);
+    .small-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .mini { padding: 13px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.03); }
+    .mini b { display: block; margin-top: 6px; font-size: 20px; font-variant-numeric: tabular-nums; }
 
-        var options_TotalW = {
-          width: 200, height: 180,
-		  max: 24000,
-          yellowFrom: 7500, yellowTo: 15000,
-          redFrom: 15000, redTo: 24000,
-		  majorTicks: ['0','3','6','9','12','15','18','21','24'],
-          minorTicks: 6
-        };
+    .updated { font-size: 12px; color: var(--muted); }
+    .error { display: none; color: #fecaca; border-color: rgba(251,113,133,.35); background: rgba(251,113,133,.08); }
+    .error.visible { display: inline-flex; }
 
-        var options_W = {
-          width: 600, height: 180,
-		  max: 8000,
-          yellowFrom: 2500, yellowTo: 5000,
-          redFrom: 5000, redTo: 8000,
-		  majorTicks: ['0','1','2','3','4','5','6','7','8'],
-          minorTicks: 5
-        };
+    @media (max-width: 920px) {
+      body { padding: 10px; }
+      #header { display: block; overflow-x: auto; }
+      .hero { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr; }
+      .span-8, .span-6, .span-4, .span-12 { grid-column: auto; }
+      .counter-grid { grid-template-columns: 1fr; }
+      .gauge-wrap { grid-template-columns: 1fr; }
+      .small-metrics { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="device-menu" aria-label="Device navigation">###FILE:/menu-include.html###</div>
 
-        var options_Freq_mHz = {
-          width: 200, height: 180,
-		  min: 49700,
-		  max: 50300,
-		  redFrom: 49700, redTo: 49900, redColor: '#FF9900',
-		  greenFrom: 49900, greenTo: 50100,
-          yellowFrom: 50100, yellowTo: 50300,
-		  majorTicks: ['49.7','49.8','49.9','50.0','50.1','50.2','50.3'],
-          minorTicks: 10
-        };
+  <main class="mep-shell" aria-label="ESP32 MEP power dashboard">
+    <section class="hero">
+      <article class="card hero-main">
+        <div>
+          <div class="eyebrow">ESP32 MEP · dabbler.dk</div>
+          <h1>Power consumption, live.</h1>
+        </div>
+        <p class="lede">Modern responsive dashboard for the existing ESP32-hosted <code>/getDashDataWS</code> data feed. It removes cloud chart dependencies and keeps the page light enough for the device.</p>
+        <div class="status-row">
+          <span class="pill"><span id="statusDot" class="dot warn"></span><span id="statusText">Connecting to meter data…</span></span>
+          <span class="pill">Device time <strong id="deviceTime">###CurDateTime###</strong></span>
+          <span class="pill error" id="errorPill">Using last known values</span>
+        </div>
+      </article>
 
-        var options_RMS_A = {
-          width: 600, height: 180,
-		  max: 30000,
-          yellowFrom: 10000, yellowTo: 20000,
-          redFrom: 20000, redTo: 30000,
-		  majorTicks: ['0','3','6','9','12','15','18','21','24','27','30'],
-          minorTicks: 6
-        };
+      <aside class="card live-card">
+        <div>
+          <div class="metric-label">Current forward power</div>
+          <div class="big-power"><span id="fwdKw">—</span><span class="unit">kW</span></div>
+          <div class="delta">Total active draw across L1 + L2 + L3.</div>
+        </div>
+        <div class="phase-list" aria-label="Forward phase power">
+          <div class="phase-row"><div class="phase-name">L1</div><div class="track"><div class="fill" id="l1FwdBar"></div></div><div class="phase-value" id="l1Fwd">—</div></div>
+          <div class="phase-row"><div class="phase-name">L2</div><div class="track"><div class="fill" id="l2FwdBar"></div></div><div class="phase-value" id="l2Fwd">—</div></div>
+          <div class="phase-row"><div class="phase-name">L3</div><div class="track"><div class="fill" id="l3FwdBar"></div></div><div class="phase-value" id="l3Fwd">—</div></div>
+        </div>
+      </aside>
+    </section>
 
-        var options_RMS_V = {
-          width: 600, height: 180,
-		  min: 200000,
-		  max: 260000,
-          redFrom: 200000, redTo: 207000,
-		  greenFrom: 207000, greenTo: 253000,
-          yellowFrom: 253000, yellowTo: 260000, yellowColor: '#DC3912',
-		  majorTicks: ['200','210','220','230','240','250','260'],
-          minorTicks: 10
-        };
+    <section class="grid">
+      <article class="card section span-8">
+        <div class="section-head"><div><h2>Energy counters</h2><div class="subtle">Accumulated forward and reverse active energy.</div></div><div class="updated" id="lastUpdate">Waiting…</div></div>
+        <div class="counter-grid">
+          <div class="counter forward"><div class="metric-label">Forward active</div><div class="value"><span id="fwdKwh">—</span> kWh</div></div>
+          <div class="counter reverse"><div class="metric-label">Reverse active</div><div class="value"><span id="revKwh">—</span> kWh</div></div>
+        </div>
+      </article>
 
-        $("#SevenSeg_Fwd_Wh").sevenSeg({digits:11,value:"",colorOff:"#320000",colorOn:"Red"});
-	    $("#SevenSeg_Rev_Wh").sevenSeg({digits:11,value:"",colorOff:"#003200",colorOn:"Lime"});
+      <article class="card section span-4">
+        <div class="section-head"><div><h2>Grid frequency</h2><div class="subtle">Target: 50.00 Hz</div></div></div>
+        <div class="gauge-wrap">
+          <div class="ring" id="freqRing"><div><strong id="freqHz">—</strong><span>Hz</span></div></div>
+          <div class="subtle">The ring highlights the 49.7–50.3 Hz operating window used by the original page.</div>
+        </div>
+      </article>
 
-		var chart_Fwd_TotalW = new google.visualization.Gauge(document.getElementById('gauge_Fwd_TotalW'));
-		var chart_Fwd_W = new google.visualization.Gauge(document.getElementById('gauge_Fwd_W'));
-		var chart_Rev_TotalW = new google.visualization.Gauge(document.getElementById('gauge_Rev_TotalW'));
-		var chart_Rev_W = new google.visualization.Gauge(document.getElementById('gauge_Rev_W'));
-		var chart_Freq_mHz = new google.visualization.Gauge(document.getElementById('gauge_Freq_mHz'));
-        var chart_RMS_A = new google.visualization.Gauge(document.getElementById('gauge_RMS_A'));
-		var chart_RMS_V = new google.visualization.Gauge(document.getElementById('gauge_RMS_V'));
-		chart_Fwd_TotalW.draw(data_Fwd_TotalW, options_TotalW);
-		chart_Fwd_W.draw(data_Fwd_W, options_W);
-		chart_Rev_TotalW.draw(data_Rev_TotalW, options_TotalW);
-		chart_Rev_W.draw(data_Rev_W, options_W);
-		chart_Freq_mHz.draw(data_Freq_mHz, options_Freq_mHz);
-        chart_RMS_A.draw(data_RMS_A, options_RMS_A);
-		chart_RMS_V.draw(data_RMS_V, options_RMS_V);
+      <article class="card section span-6">
+        <div class="section-head"><div><h2>Phase current</h2><div class="subtle">RMS current per phase.</div></div></div>
+        <div class="small-metrics">
+          <div class="mini"><span class="metric-label">L1</span><b id="l1A">—</b></div>
+          <div class="mini"><span class="metric-label">L2</span><b id="l2A">—</b></div>
+          <div class="mini"><span class="metric-label">L3</span><b id="l3A">—</b></div>
+        </div>
+      </article>
 
-        setInterval(function() {
-		  const xhttp = new XMLHttpRequest();
-          xhttp.onload = function() {
-		    const Response = JSON.parse(this.responseText);
+      <article class="card section span-6">
+        <div class="section-head"><div><h2>Phase voltage</h2><div class="subtle">RMS voltage per phase.</div></div></div>
+        <div class="small-metrics">
+          <div class="mini"><span class="metric-label">L1</span><b id="l1V">—</b></div>
+          <div class="mini"><span class="metric-label">L2</span><b id="l2V">—</b></div>
+          <div class="mini"><span class="metric-label">L3</span><b id="l3V">—</b></div>
+        </div>
+      </article>
 
-			document.getElementById("CurrentDateTime").innerHTML = Response.CurrentDateTimeString;
+      <article class="card section span-12">
+        <div class="section-head"><div><h2>Reverse power</h2><div class="subtle">Exported power by phase.</div></div><div class="big-power" style="font-size:42px"><span id="revKw">—</span><span class="unit">kW</span></div></div>
+        <div class="phase-list" aria-label="Reverse phase power">
+          <div class="phase-row"><div class="phase-name">L1</div><div class="track"><div class="fill rev" id="l1RevBar"></div></div><div class="phase-value" id="l1Rev">—</div></div>
+          <div class="phase-row"><div class="phase-name">L2</div><div class="track"><div class="fill rev" id="l2RevBar"></div></div><div class="phase-value" id="l2Rev">—</div></div>
+          <div class="phase-row"><div class="phase-name">L3</div><div class="track"><div class="fill rev" id="l3RevBar"></div></div><div class="phase-value" id="l3Rev">—</div></div>
+        </div>
+      </article>
+    </section>
+  </main>
 
-			$("#SevenSeg_Fwd_Wh").sevenSeg({digits:11,value:((Response.Fwd_Act_Wh/1000).toFixed(3)),colorOff:"#320000",colorOn:"Red"});
-	        $("#SevenSeg_Rev_Wh").sevenSeg({digits:11,value:((Response.Rev_Act_Wh/1000).toFixed(3)),colorOff:"#003200",colorOn:"Lime"});
-			
-			data_Fwd_TotalW.setValue(0, 1, Response.Fwd_W);
-			chart_Fwd_TotalW.draw(data_Fwd_TotalW, options_TotalW);
-			data_Fwd_W.setValue(0, 1, Response.L1_Fwd_W);
-			data_Fwd_W.setValue(1, 1, Response.L2_Fwd_W);
-			data_Fwd_W.setValue(2, 1, Response.L3_Fwd_W);
-			chart_Fwd_W.draw(data_Fwd_W, options_W);
-			
-			data_Rev_TotalW.setValue(0, 1, Response.Rev_W);
-			chart_Rev_TotalW.draw(data_Rev_TotalW, options_TotalW);
-			data_Rev_W.setValue(0, 1, Response.L1_Rev_W);
-			data_Rev_W.setValue(1, 1, Response.L2_Rev_W);
-			data_Rev_W.setValue(2, 1, Response.L3_Rev_W);
-			chart_Rev_W.draw(data_Rev_W, options_W);
+  <script>
+    (function () {
+      var nodes = {};
+      function el(id) { return nodes[id] || (nodes[id] = document.getElementById(id)); }
+      var deviceMenu = document.querySelector('.device-menu');
+      if (deviceMenu && deviceMenu.textContent.indexOf('###FILE:') >= 0) deviceMenu.textContent = '';
+      function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
+      function pct(value, max) { return Math.max(0, Math.min(100, (num(value) / max) * 100)).toFixed(1) + '%'; }
+      function kw(w) { return (num(w) / 1000).toFixed(2); }
+      function kwh(wh) { return (num(wh) / 1000).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 }); }
+      function watts(w) { return Math.round(num(w)).toLocaleString() + ' W'; }
+      function amps(ma) { return (num(ma) / 1000).toFixed(2) + ' A'; }
+      function volts(mv) { return (num(mv) / 1000).toFixed(1) + ' V'; }
+      function hz(mhz) { return (num(mhz) / 1000).toFixed(2); }
+      function setText(id, value) { var node = el(id); if (node) node.textContent = value; }
+      function setBar(id, value, max) { var node = el(id); if (node) node.style.setProperty('--w', pct(value, max)); }
 
-			data_Freq_mHz.setValue(0, 1, Response.Freq_mHz);
-			chart_Freq_mHz.draw(data_Freq_mHz, options_Freq_mHz);
+      function render(data, statusLabel) {
+        setText('deviceTime', data.CurrentDateTimeString || '—');
+        var oldTime = el('CurrentDateTime');
+        if (oldTime) oldTime.textContent = data.CurrentDateTimeString || oldTime.textContent;
 
-            data_RMS_A.setValue(0, 1, Response.L1_RMS_A);
-            data_RMS_A.setValue(1, 1, Response.L2_RMS_A);
-            data_RMS_A.setValue(2, 1, Response.L3_RMS_A);
-            chart_RMS_A.draw(data_RMS_A, options_RMS_A);
+        setText('fwdKw', kw(data.Fwd_W));
+        setText('revKw', kw(data.Rev_W));
+        setText('fwdKwh', kwh(data.Fwd_Act_Wh));
+        setText('revKwh', kwh(data.Rev_Act_Wh));
+        setText('freqHz', hz(data.Freq_mHz));
 
-            data_RMS_V.setValue(0, 1, Response.L1_RMS_V);
-            data_RMS_V.setValue(1, 1, Response.L2_RMS_V);
-            data_RMS_V.setValue(2, 1, Response.L3_RMS_V);
-		    chart_RMS_V.draw(data_RMS_V, options_RMS_V);			
+        setText('l1Fwd', watts(data.L1_Fwd_W)); setBar('l1FwdBar', data.L1_Fwd_W, 8000);
+        setText('l2Fwd', watts(data.L2_Fwd_W)); setBar('l2FwdBar', data.L2_Fwd_W, 8000);
+        setText('l3Fwd', watts(data.L3_Fwd_W)); setBar('l3FwdBar', data.L3_Fwd_W, 8000);
+        setText('l1Rev', watts(data.L1_Rev_W)); setBar('l1RevBar', data.L1_Rev_W, 8000);
+        setText('l2Rev', watts(data.L2_Rev_W)); setBar('l2RevBar', data.L2_Rev_W, 8000);
+        setText('l3Rev', watts(data.L3_Rev_W)); setBar('l3RevBar', data.L3_Rev_W, 8000);
+
+        setText('l1A', amps(data.L1_RMS_A));
+        setText('l2A', amps(data.L2_RMS_A));
+        setText('l3A', amps(data.L3_RMS_A));
+        setText('l1V', volts(data.L1_RMS_V));
+        setText('l2V', volts(data.L2_RMS_V));
+        setText('l3V', volts(data.L3_RMS_V));
+
+        var f = num(data.Freq_mHz);
+        var p = Math.max(0, Math.min(100, ((f - 49700) / 600) * 100));
+        var ring = el('freqRing');
+        if (ring) {
+          ring.style.setProperty('--p', p.toFixed(1) + '%');
+          ring.style.setProperty('--c', (f >= 49900 && f <= 50100) ? 'var(--green)' : (f < 49700 || f > 50300) ? 'var(--red)' : 'var(--amber)');
+        }
+        setText('lastUpdate', 'Updated ' + new Date().toLocaleTimeString());
+        setText('statusText', statusLabel || 'Live meter data');
+        var dot = el('statusDot'); if (dot) dot.className = 'dot';
+        var err = el('errorPill'); if (err) err.className = 'pill error';
+      }
+
+      function setError(message) {
+        setText('statusText', message || 'Waiting for data');
+        var dot = el('statusDot'); if (dot) dot.className = 'dot warn';
+        var err = el('errorPill'); if (err) err.className = 'pill error visible';
+      }
+
+      function scheduleNextPoll() { setTimeout(loadData, 1000); }
+      function loadData() {
+        var request = new XMLHttpRequest();
+        request.open('GET', '/getDashDataWS', true);
+        request.timeout = 2500;
+        request.onload = function () {
+          if (request.status < 200 || request.status >= 300) setError('Meter endpoint returned ' + request.status);
+          else {
+            try { render(JSON.parse(request.responseText)); }
+            catch (e) { setError('Could not parse meter data'); }
           }
-          xhttp.open("GET", "/getDashDataWS", true);
-		  xhttp.send();		
-        }, 500);		
-	  }
-    </script>
-  </head>
-  <body>
-    ###FILE:/menu-include.html###
-	<table style="background-color:#FFF; margin-top: 0px;">
-	  <tr>
-	    <td colspan="2" height="80" align="center"><H1><center>Forward Active kilowatt hours (kWh) for L1, L2 and L3<div id="SevenSeg_Fwd_Wh" style="height: 70px; width: fit-content;"></div></td>
-		<td colspan="2" height="80" align="center"><H1><center>Reverse Active kilowatt hours (kWh) for L1, L2 and L3<div id="SevenSeg_Rev_Wh" style="height: 70px; width: fit-content;"></div></td>
-	  </tr>
-	  <tr>
-		<td colspan="2" align="center" style="border-bottom-width: 0px;"><H1><center>Forward watt (W)</center></H1></td>
-		<td colspan="2" align="center" style="border-bottom-width: 0px;"><H1><center>Reverse watt (W)</center></H1></td>
-	  </tr>
-	  <tr>
-	    <td height="200" align="center" style="border-top-width: 0px; border-right-width: 0px;"><div id="gauge_Fwd_TotalW" style="width: 200px; height: 180px;"></div></td>
-		<td height="200" align="center" style="border-top-width: 0px; border-left-width: 0px;"><div id="gauge_Fwd_W" style="width: 600px; height: 180px;"></div></td>
-	    <td height="200" align="center" style="border-top-width: 0px; border-right-width: 0px;"><div id="gauge_Rev_TotalW" style="width: 200px; height: 180px;"></div></td>
-		<td height="200" align="center" style="border-top-width: 0px; border-left-width: 0px;"><div id="gauge_Rev_W" style="width: 600px; height: 180px;"></div></td>
-	  </tr>
-	  <tr>
-	    <td colspan="2" height="200" align="center"><H1><center>RMS milliampere (mA)</center></H1><div id="gauge_RMS_A" style="width: 600px; height: 180px;"></div></td>
-	    <td colspan="2" height="200" align="center"><H1><center>RMS millivolt (mV)</center></H1><div id="gauge_RMS_V" style="width: 600px; height: 180px;"></div></td>
-	  </tr>
-	  <tr>
-	    <td colspan="2" height="200" align="center"><H1><center>Millihertz (mHz)</center></H1><div id="gauge_Freq_mHz" style="width: 200px; height: 180px;"></div></td>
-	    <td colspan="2" height="200">&nbsp</td>
-	  </tr>
-	</table>
-  </body>
+          scheduleNextPoll();
+        };
+        request.onerror = function () { setError('Meter data unavailable'); scheduleNextPoll(); };
+        request.ontimeout = function () { setError('Meter data timeout'); scheduleNextPoll(); };
+        request.send();
+      }
+
+      var sampleData = {
+        CurrentDateTimeString: 'Preview mode', Fwd_Act_Wh: 12345567, Rev_Act_Wh: 12345,
+        Fwd_W: 4820, Rev_W: 120, Freq_mHz: 50010,
+        L1_RMS_A: 7400, L2_RMS_A: 8600, L3_RMS_A: 5100,
+        L1_RMS_V: 230400, L2_RMS_V: 229900, L3_RMS_V: 231100,
+        L1_Fwd_W: 1700, L2_Fwd_W: 1980, L3_Fwd_W: 1140,
+        L1_Rev_W: 30, L2_Rev_W: 90, L3_Rev_W: 0
+      };
+      var previewMode = location.protocol === 'file:' ||
+        location.pathname.indexOf('/demos/') === 0 ||
+        location.pathname === '/demoIndex' ||
+        location.search.indexOf('demo=1') >= 0;
+      if (previewMode) {
+        render(sampleData, 'Preview sample data');
+      } else {
+        loadData();
+      }
+    }());
+  </script>
+</body>
 </html>
 
 /www_homeIndex.html
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css" />
-	</head>
-	<body>  
-		###FILE:/menu-include.html###
-		<form method="GET" name=MEPForm action="/SendMEP">
-			<input name=LoginSession type=hidden value=###LoginSession### />
-			<h1>Send RAW MEP request message</h1>
-            Note: Only send the message (m), don"t include the length (l), the sequence no. (s) and the digest (d):<br>llll &lt;m..m&gt; ssssssss dddddddddddddddd
-			<input name=RawMEPPackage placeholder="RAW MEP Package" />
-			<br>...or...<br>
-			<select name=PredefinedMEPPackage>
-				<option value="None">(Select pre-defined MEP Package)</option>
-				<option value="300001###MaxMEPReplyLengthAsHex###">BT01: General Manufacturer Information</option>
-				<option value="300015###MaxMEPReplyLengthAsHex###">BT21: Actual Register</option>
-				<option value="300017###MaxMEPReplyLengthAsHex###">BT23: Current Register Data</option>
-				<option value="30001C###MaxMEPReplyLengthAsHex###">BT28: Present Register Data</option>
-				<option value="300034###MaxMEPReplyLengthAsHex###">BT52: UTC Clock</option>
-				<option value="300803###MaxMEPReplyLengthAsHex###">ET03: Utility Information</option>
-				<option value="30080B###MaxMEPReplyLengthAsHex###">ET11: MFG Dimension Table</option>
-				<option value="30080D###MaxMEPReplyLengthAsHex###">ET13: MEP/M-Bus Device Configuration</option>
-				<option value="300832###MaxMEPReplyLengthAsHex###">ET50: MEP Inbound Data Space</option>
-			</select>
-			<input type=submit value="Send" />
-		</form>
-		<center>
-			<table id="header">
-				<tr>
-					<th>Index</th>
-					<th>Millis</th>
-					<th>Request</th>
-					<th>Tries</th>
-					<th width="50%">Response</th>
-					<th width="450">Decoded Request and Response</th>
-					<th>Next Action</th>
-				</tr>
-				###MEPQueue###
-			</table>
-		</center>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Tools</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Meter protocol</p>
+        <h1>MEP request tools</h1>
+        <p class="muted">Send predefined read requests or a raw MEP message, then inspect the queue and decoded response.</p>
+      </div>
+      <a class="button" href="/dashIndex?LoginSession=###LoginSession###">Open dashboard</a>
+    </section>
+
+    <form method="GET" name="MEPForm" action="/SendMEP" class="form-card">
+      <input name="LoginSession" type="hidden" value="###LoginSession###">
+      <h2>Send request</h2>
+      <p class="help">Raw mode expects only the message payload. Do not include length, sequence number, or digest.</p>
+      <label for="RawMEPPackage">Raw MEP package</label>
+      <input id="RawMEPPackage" name="RawMEPPackage" placeholder="RAW MEP package">
+      <label for="PredefinedMEPPackage">Predefined read request</label>
+      <select id="PredefinedMEPPackage" name="PredefinedMEPPackage">
+        <option value="None">Select pre-defined MEP package</option>
+        <option value="300001###MaxMEPReplyLengthAsHex###">BT01: General Manufacturer Information</option>
+        <option value="300015###MaxMEPReplyLengthAsHex###">BT21: Actual Register</option>
+        <option value="300017###MaxMEPReplyLengthAsHex###">BT23: Current Register Data</option>
+        <option value="30001C###MaxMEPReplyLengthAsHex###">BT28: Present Register Data</option>
+        <option value="300034###MaxMEPReplyLengthAsHex###">BT52: UTC Clock</option>
+        <option value="300803###MaxMEPReplyLengthAsHex###">ET03: Utility Information</option>
+        <option value="30080B###MaxMEPReplyLengthAsHex###">ET11: MFG Dimension Table</option>
+        <option value="30080D###MaxMEPReplyLengthAsHex###">ET13: MEP/M-Bus Device Configuration</option>
+        <option value="300832###MaxMEPReplyLengthAsHex###">ET50: MEP Inbound Data Space</option>
+      </select>
+      <input type="submit" value="Send MEP request">
+    </form>
+
+    <section class="panel" style="margin-top:16px">
+      <div class="page-hero" style="margin-top:0">
+        <div>
+          <p class="eyebrow">Queue</p>
+          <h2>Requests and responses</h2>
+        </div>
+        <span class="badge">Max reply length: ###MaxMEPReplyLengthAsHex###</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Index</th>
+            <th>Millis</th>
+            <th>Request</th>
+            <th>Tries</th>
+            <th>Response</th>
+            <th>Decoded request and response</th>
+            <th>Next action</th>
+          </tr>
+          ###MEPQueue###
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
 </html>
+
 /www_infoMqtt.html
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<h2 style="text-align: center;"><font color="white">All information from the MEP, will be delivered on the following topic with the following content, all JSON formatted.</font></h2>
-		<table>
-			<tr>
-				<th>Topic</th>
-				<th>Information</th>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/frequency/mydatajson</td>
-				<td>Grid frequency in mHz</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionFwd/mydatajson</td>
-				<td>
-				Fwd_W: Total power consumption [W]<br>
-				Fwd_Avg_W: Total average power consumption for the past ? seconds [W]<br>
-				L[1,2,3]_Fwd_W: Power consumption on each phase [W]<br>
-				L[1,2,3]_Fwd_Avg_W: Average power consumption for the past ? seconds [W]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionRev/mydatajson</td>
-				<td>
-				Rev_W: Total power production [W]<br>
-				Rev_Avg_W: Total average power production for the past ? seconds [W]<br>
-				L[1,2,3]_Rev_W: Power production on each phase [W]<br>
-				L[1,2,3]_Rev_Avg_W: Average power production for the past ? seconds [W]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/meterConsumptionTotal/mydatajson</td>
-				<td>
-				Fwd_Act_Wh: Last state of total energy consumption [Wh]<br>
-				Rev_Act_Wh: Last state of total energy production [Wh]
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/sensors/mydatajson</td>
-				<td>
-				L[1,2,3]_RMS_A: Current in each phase [mA]<br>
-				L[1,2,3]_RMS_V: Voltage on each phase [mV]<br>
-				L[1,2,3]_PF_Fac: Power Factor on each phase [CosPhi]<br>
-				ExportReactive_VAr: Current export of VAr<br>
-				ImportReative_VAr: Current import of VAr
-				</td>
-			</tr>
-			<tr>
-				<td>###mqtt_topic###/lwt/</td>
-				<td>Last will topic, to give information if sensor has lost connection to MQTT broker</td>
-			</tr>
-		</table>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP MQTT Info</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">MQTT reference</p>
+        <h1>Published topics</h1>
+        <p class="muted">All values are JSON formatted under the configured topic prefix.</p>
+      </div>
+      <span class="badge">Prefix: ###mqtt_topic###</span>
+    </section>
+
+    <section class="panel">
+      <div class="table-wrap">
+        <table>
+          <tr><th>Topic</th><th>Information</th></tr>
+          <tr>
+            <td><code>###mqtt_topic###/frequency/mydatajson</code></td>
+            <td>Grid frequency in mHz.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionFwd/mydatajson</code></td>
+            <td>Fwd_W total consumption [W], Fwd_Avg_W average [W], L1/L2/L3 forward phase power and averages.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionRev/mydatajson</code></td>
+            <td>Rev_W total production [W], Rev_Avg_W average [W], L1/L2/L3 reverse phase power and averages.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/meterConsumptionTotal/mydatajson</code></td>
+            <td>Fwd_Act_Wh total energy consumption [Wh], Rev_Act_Wh total energy production [Wh].</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/sensors/mydatajson</code></td>
+            <td>L1/L2/L3 current [mA], voltage [mV], power factor, and reactive import/export values.</td>
+          </tr>
+          <tr>
+            <td><code>###mqtt_topic###/lwt/</code></td>
+            <td>Last-will topic for MQTT broker connection state.</td>
+          </tr>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
 </html>
 
 /www_loginIndex.html
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css" />
-	</head>
-	<body> 
-      ###FILE:/menu-include.html###
-      <form method="GET" name=loginForm action="/Login">
-			<input name=LoginSession type=hidden value="###LoginSession###" />
-			<h1>ESP32-MEP Login</h1>
-			<input name=login placeholder="Login name" autofocus />
-			<input name=pwd placeholder=Password type=Password />
-			<input type=submit value="Login" />
-		</form>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Login</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  <header class="device-nav" aria-label="Login header">
+    <div class="device-nav__top">
+      <div class="brand">
+        <strong>ESP32 MEP Power</strong>
+        <span>Firmware ###Version### · dabbler.dk</span>
+      </div>
+      <div class="nav-meta">GMT <span id="CurrentDateTime">###CurDateTime###</span> · IP ###IP###</div>
+    </div>
+    <div class="nav-links">
+      <a href="/dashIndex?LoginSession=0">Public dashboard</a>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Access</p>
+        <h1>Login</h1>
+        <p class="muted">Use the configured web account. Secrets stay on the device.</p>
+      </div>
+      <span class="badge">Protected tools require a session</span>
+    </section>
+
+    <form class="form-card" method="POST" name="loginForm" action="/Login">
+      <input name="LoginSession" type="hidden" value="0">
+      <label for="login">Login name</label>
+      <input id="login" name="login" placeholder="Login name" autocomplete="username" autofocus>
+      <label for="pwd">Password</label>
+      <input id="pwd" name="pwd" placeholder="Password" type="password" autocomplete="current-password">
+      <input type="submit" value="Login">
+    </form>
+  </main>
+</body>
 </html>
+
 /www_menu-include.html
-<table id="header">
-	<tr>
-		<td>&nbsp;<a href="/dashIndex?LoginSession=###LoginSession###">Dashboard</a>&nbsp;</td>
-		<td>&nbsp;<a href="/?LoginSession=###LoginSession###">Home</a>&nbsp;</td>
-		<td>&nbsp;<a href="/setupIndex?LoginSession=###LoginSession###">Configure</a>&nbsp;</td>
-		<td>&nbsp;<a href="/otaIndex?LoginSession=###LoginSession###">Upload firmware</a>&nbsp;</td>
-		<td>&nbsp;<a href="/loginIndex?LoginSession=###LoginSession###">Logout</a>&nbsp;</td>
-		<td background="#f1f1f1">&nbsp;</td>
-		<td>&nbsp;<a href="https://www.dabbler.dk/" target="_blank">NES MEP, version: ###Version### - https://www.dabbler.dk/</a>&nbsp;</td>
-		<td background="#f1f1f1">&nbsp;</td>
-		<td>&nbsp;Current GMT time: <div id="CurrentDateTime" style="display: inline">###CurDateTime###</div>&nbsp;</td>
-	</tr>
-</table>
+<nav class="device-nav" aria-label="Device navigation">
+  <div class="device-nav__top">
+    <div class="brand">
+      <strong>ESP32 MEP Power</strong>
+      <span>Firmware ###Version### · dabbler.dk</span>
+    </div>
+    <div class="nav-meta">GMT <span id="CurrentDateTime">###CurDateTime###</span> · IP ###IP###</div>
+  </div>
+  <div class="nav-links">
+    <a href="/dashIndex?LoginSession=###LoginSession###">Dashboard</a>
+    <a href="/?LoginSession=###LoginSession###">MEP Tools</a>
+    <a href="/setupIndex?LoginSession=###LoginSession###">Configure</a>
+    <a href="/otaIndex?LoginSession=###LoginSession###">Upload</a>
+    <a href="/infoMqtt?LoginSession=###LoginSession###">MQTT Info</a>
+    <a href="/loginIndex?LoginSession=0">Logout</a>
+  </div>
+</nav>
+
 /www_otaIndex.html
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-		<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<form method="POST" action="#" enctype="multipart/form-data" id="upload_form">
-			<input type="file" name="recoveryFile" id="file" onchange="sub(this)" style=display:none accept=".wwws,.bin">
-			<label id="file-input" for="file">   Choose file...</label>
-			<input type="submit" class=btn value="Update">
-			<br><br>
-			<div id="prg"></div>
-			<br><div id="prgbar"><div id="bar"></div></div><br>
-		</form>
-		<script>
-			function sub(obj){
-				var fileName = obj.value.split("\\\\");
-				document.getElementById("file-input").innerHTML = "   "+ fileName[fileName.length-1];
-			};
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Upload</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">OTA</p>
+        <h1>Upload firmware or web bundle</h1>
+        <p class="muted">Use firmware <code>.bin</code> first, verify reboot/live data, then upload <code>.wwws</code>.</p>
+      </div>
+      <span class="badge">Field: recoveryFile</span>
+    </section>
 
-			$("form").submit(function(e){
-				e.preventDefault();
-				var form = $("#upload_form")[0];
-				var data = new FormData(form);
-				
-				$.ajax({
-					url: "/updateFirmware?LoginSession=###LoginSession###",
-					type: "POST",
-					data: data,
-					contentType: false,
-					processData:false,
-					
-					xhr: function(){
-						var xhr = new window.XMLHttpRequest();
-						xhr.upload.addEventListener("progress", function(evt) {
-							if (evt.lengthComputable) {
-								var per = evt.loaded / evt.total;
-								$("#prg").html("progress: " + Math.round(per*100) + "%");
-								$("#bar").css("width",Math.round(per*100) + "%");
-							}
-						}, false);
-						return xhr;
-					},
-					
-					success:function(d, s) {
-						console.log("success!");
-						window.location.replace("/");
-					},
-					
-					error: function (a, b, c) {
-					}
-				});
-			});
-		</script>
-	</body>
+    <form method="POST" action="#" enctype="multipart/form-data" id="upload_form" class="form-card">
+      <p class="notice">Firmware upload restarts the device. Web bundle upload replaces SPIFFS pages.</p>
+      <input type="file" name="recoveryFile" id="file" style="display:none" accept=".wwws,.bin">
+      <label id="file-input" for="file">Choose .bin or .wwws file...</label>
+      <input type="submit" class="btn" value="Upload">
+      <div id="prg"></div>
+      <div id="prgbar"><div id="bar"></div></div>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var fileInput = document.getElementById('file');
+      var label = document.getElementById('file-input');
+      var form = document.getElementById('upload_form');
+      var prg = document.getElementById('prg');
+      var bar = document.getElementById('bar');
+      fileInput.addEventListener('change', function () {
+        label.textContent = fileInput.files && fileInput.files[0] ? fileInput.files[0].name : 'Choose .bin or .wwws file...';
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!fileInput.files || !fileInput.files[0]) {
+          prg.textContent = 'Select a file first.';
+          return;
+        }
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/updateFirmware?LoginSession=###LoginSession###');
+        xhr.upload.addEventListener('progress', function (evt) {
+          if (evt.lengthComputable) {
+            var pct = Math.round((evt.loaded / evt.total) * 100);
+            prg.textContent = 'progress: ' + pct + '%';
+            bar.style.width = pct + '%';
+          }
+        });
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 400) {
+            prg.textContent = 'Upload complete. Reloading...';
+            window.location.replace('/?LoginSession=###LoginSession###');
+          } else {
+            prg.textContent = 'Upload failed: HTTP ' + xhr.status;
+          }
+        };
+        xhr.onerror = function () { prg.textContent = 'Upload failed: network error'; };
+        xhr.send(new FormData(form));
+      });
+    })();
+  </script>
+</body>
 </html>
-</html>
+
 /www_setupIndex.html
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css">
-	</head>
-	<body>
-		###FILE:/menu-include.html###
-		<form method="GET" name=setupForm action="/SavePreferencesAndRestart">
-			<input name=LoginSession type=hidden value=###LoginSession###>
-			<h1>ESP32-MEP Setup</h1>
-			WIFI SSID and password:<br>
-			<input name=ssid maxlength="33" placeholder=SSID value="###wifi_ssid###">
-			<input name=pwd maxlength="65" placeholder=Password type=Password value="###wifi_pwd###">
-			<br>
-			User login and password:<br>
-			<input name=userlogin maxlength="33" placeholder=Login value="###user_login###">
-			<input name=userpwd maxlength="65" placeholder=Password type=Password value="###user_pwd###">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Configure</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Device setup</p>
+        <h1>Configure</h1>
+        <p class="muted">Network, web login, meter key, and MQTT settings. Saving restarts the ESP32.</p>
+      </div>
+      <span class="badge">MQTT: ###mqtt_connection_state_text###</span>
+    </section>
 
-			<br>
-			<br>
-			MEP key for power meter:<br>
-			<input name=mepkey placeholder="MEP Key as ASCII String (20 characters), no spaces" type=Password value="###mep_key###">
-			<br>
-			<h1>MQTT Setup</h1>
-			MQTT topic, server, user login and password:<br>
-			MQTT Connection state: ###mqtt_connection_state_text###<br>
-			<a href="/infoMqtt?LoginSession=###LoginSession###" target="_blank">MQTT information</a>
-			<input name=mqttenable value="###mqtt_enable###">1 for enable and 0 for disable
-			<input name=mqtttopic maxlength="25" placeholder=Topic value="###mqtt_topic###">
-			<input name=mqttserver maxlength="15" placeholder=ServerIP value="###mqtt_server###">
-			<input name=mqttuser maxlength="33" placeholder=Username value="###mqtt_user###">
-			<input name=mqttpassword maxlength="65" placeholder=Password type=Password value="###mqtt_password###">
-			<br>
-			<input type=submit value="Save and restart">
-		</form>
-	</body>
+    <form method="POST" name="setupForm" action="/SavePreferencesAndRestart">
+      <input name="LoginSession" type="hidden" value="###LoginSession###">
+      <div class="grid two">
+        <section class="card">
+          <p class="eyebrow">WiFi</p>
+          <h2>Network</h2>
+          <label for="ssid">SSID</label>
+          <input id="ssid" name="ssid" maxlength="33" placeholder="SSID" value="###wifi_ssid###">
+          <label for="pwd">WiFi password</label>
+          <input id="pwd" name="pwd" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Web access</p>
+          <h2>Login</h2>
+          <label for="userlogin">User login</label>
+          <input id="userlogin" name="userlogin" maxlength="33" placeholder="Login" value="###user_login###">
+          <label for="userpwd">User password</label>
+          <input id="userpwd" name="userpwd" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Meter</p>
+          <h2>MEP key</h2>
+          <label for="mepkey">Power meter key</label>
+          <input id="mepkey" name="mepkey" placeholder="Leave blank to keep configured" type="password">
+          <p class="help">Used only by the device to sign MEP requests.</p>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">MQTT</p>
+          <h2>Broker</h2>
+          <p class="help"><a href="/infoMqtt?LoginSession=###LoginSession###" target="_blank">Open MQTT topic reference</a></p>
+          <label for="mqttenable">Enable MQTT</label>
+          <input id="mqttenable" name="mqttenable" value="###mqtt_enable###" placeholder="1 = enable, 0 = disable">
+          <label for="mqtttopic">Topic prefix</label>
+          <input id="mqtttopic" name="mqtttopic" maxlength="25" placeholder="Topic" value="###mqtt_topic###">
+          <label for="mqttserver">Server IP</label>
+          <input id="mqttserver" name="mqttserver" maxlength="15" placeholder="Server IP" value="###mqtt_server###">
+          <label for="mqttuser">Username</label>
+          <input id="mqttuser" name="mqttuser" maxlength="33" placeholder="Username" value="###mqtt_user###">
+          <label for="mqttpassword">MQTT password</label>
+          <input id="mqttpassword" name="mqttpassword" maxlength="65" placeholder="Leave blank to keep configured" type="password">
+        </section>
+      </div>
+      <p class="notice" style="margin-top:16px">Saving writes preferences and restarts the ESP32.</p>
+      <input type="submit" value="Save and restart">
+    </form>
+  </main>
+</body>
 </html>
 
 /www_sevenSeg.js
@@ -786,81 +1028,118 @@ if(global.ko && ko.bindingHandlers) {
 
 })(this, jQuery);
 /www_style.css
-#header {
-	border: 1px solid black;
-	border-collapse: collapse;
-	background-color: #fff;
-	color: #777;
-	border-radius: 4px;
-	margin: 10px auto;
-	align: left;
+:root {
+  color-scheme: dark;
+  --bg: #07111f;
+  --panel: rgba(15, 23, 42, 0.92);
+  --panel-soft: rgba(30, 41, 59, 0.74);
+  --line: rgba(148, 163, 184, 0.24);
+  --text: #e5eefc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-2: #22d3ee;
+  --warn: #f59e0b;
+  --danger: #f87171;
+  --ok: #34d399;
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
-
+* { box-sizing: border-box; }
+html { min-height: 100%; }
 body {
-	background: #3498db;
-	font-family: sans-serif;
-	font-size: 14px;
-	color: #777;
+  min-height: 100%;
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, rgba(56, 189, 248, 0.20), transparent 32rem),
+    radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.12), transparent 26rem),
+    linear-gradient(135deg, #07111f 0%, #0f172a 48%, #111827 100%);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
 }
-
-table,th,td {
-	border: 1px solid black;
-	border-collapse: collapse;
-	background-color: #fff;
-	color: #777;
-	font-family: sans-serif;
-	font-size: 14px;
-	margin: 75px auto;
-	border-radius: 5px;
+a { color: #7dd3fc; text-decoration: none; }
+a:hover { color: #bae6fd; }
+.app-shell { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding: 18px 0 42px; }
+.device-nav, #header {
+  width: min(1180px, calc(100% - 28px));
+  margin: 14px auto 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.88);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
 }
-
-form {
-	background: #fff;
-	max-width: 400px;
-	margin: 75px auto;
-	padding: 30px;
-	border-radius: 5px;
-	text-align: center;
+.device-nav__top { display: flex; justify-content: space-between; gap: 14px; align-items: center; padding: 14px 16px 8px; }
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand strong { font-size: 18px; letter-spacing: .02em; }
+.brand span, .nav-meta, .muted { color: var(--muted); font-size: 13px; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px 14px; }
+.nav-links a, .button, input[type=submit], button, .btn, #file-input {
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.12);
+  color: #e0f2fe;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  font-weight: 700;
 }
-
-.btn {
-	background: #3498db;
-	color: #fff;
-	cursor: pointer;
+.nav-links a:hover, .button:hover, input[type=submit]:hover, button:hover, .btn:hover, #file-input:hover {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(125, 211, 252, 0.72);
 }
-
-#file-input {
-	padding: 0;
-	border: 1px solid #ddd;
-	line-height: 44px;
-	text-align: left;
-	display: block;
-	cursor: pointer;
+.page-hero { margin: 22px 0 18px; display: flex; justify-content: space-between; gap: 18px; align-items: end; }
+.eyebrow { margin: 0 0 7px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 800; }
+h1, h2 { margin: 0; line-height: 1.1; letter-spacing: -0.03em; }
+h1 { font-size: clamp(28px, 4vw, 46px); }
+h2 { font-size: 24px; }
+.card, form, .panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  padding: 22px;
 }
-
-#file-input,input { 
-	width: 100%;
-	height: 44px;
-	border-radius: 4px;
-	margin: 10px auto;
-	font-size: 15px;
+.grid { display: grid; gap: 16px; }
+.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+form { max-width: none; margin: 0; text-align: left; }
+.form-card { max-width: 760px; }
+label { display: block; margin: 12px 0 6px; color: #cbd5e1; font-weight: 700; }
+input, select, textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.78);
+  color: var(--text);
+  padding: 10px 13px;
+  font: inherit;
 }
-
-input {
-	background: #f1f1f1;
-	border: 0;
-	padding: 0 15px;
+textarea { min-height: 88px; resize: vertical; }
+input::placeholder { color: #64748b; }
+input[type=submit] { width: auto; margin-top: 16px; }
+.help { color: var(--muted); font-size: 13px; margin: 7px 0 12px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 7px 10px; border: 1px solid var(--line); background: var(--panel-soft); color: #cbd5e1; font-size: 13px; }
+.table-wrap { overflow-x: auto; border-radius: 18px; border: 1px solid var(--line); background: rgba(15, 23, 42, 0.62); }
+table { width: 100%; border-collapse: collapse; margin: 0; color: var(--text); background: transparent; }
+th, td { border-bottom: 1px solid rgba(148, 163, 184, 0.18); padding: 11px 12px; vertical-align: top; text-align: left; background: transparent; color: inherit; }
+th { color: #bae6fd; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; background: rgba(14, 165, 233, 0.10); }
+tr:last-child td { border-bottom: 0; }
+code, small { color: #c4b5fd; overflow-wrap: anywhere; }
+#file-input { width: 100%; justify-content: flex-start; border-radius: 14px; min-height: 50px; }
+#prgbar { width: 100%; height: 12px; border-radius: 999px; overflow: hidden; background: rgba(148, 163, 184, 0.22); }
+#bar { width: 0%; height: 12px; background: linear-gradient(90deg, var(--accent), var(--ok)); }
+#prg { color: var(--muted); min-height: 20px; }
+.notice { border-left: 4px solid var(--warn); padding: 12px 14px; border-radius: 14px; background: rgba(245, 158, 11, 0.10); color: #fde68a; }
+@media (max-width: 760px) {
+  .app-shell { width: min(100% - 18px, 1180px); padding-top: 8px; }
+  .device-nav__top, .page-hero { flex-direction: column; align-items: flex-start; }
+  .grid.two, .grid.three { grid-template-columns: 1fr; }
+  .nav-links a { flex: 1 1 auto; }
+  th, td { padding: 9px; font-size: 13px; }
 }
-
-#bar,#prgbar {
-	background-color: #f1f1f1;
-	border-radius: 10px;
-}
-
-#bar {
-	background-color: #3498db;
-	width: 0%;
-	height: 10px;
-}
-
 

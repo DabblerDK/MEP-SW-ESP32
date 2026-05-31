@@ -1,15 +1,43 @@
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css" />
-	</head>
-	<body> 
-      ###FILE:/menu-include.html###
-      <form method="GET" name=loginForm action="/Login">
-			<input name=LoginSession type=hidden value="###LoginSession###" />
-			<h1>ESP32-MEP Login</h1>
-			<input name=login placeholder="Login name" autofocus />
-			<input name=pwd placeholder=Password type=Password />
-			<input type=submit value="Login" />
-		</form>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Login</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  <header class="device-nav" aria-label="Login header">
+    <div class="device-nav__top">
+      <div class="brand">
+        <strong>ESP32 MEP Power</strong>
+        <span>Firmware ###Version### · dabbler.dk</span>
+      </div>
+      <div class="nav-meta">GMT <span id="CurrentDateTime">###CurDateTime###</span> · IP ###IP###</div>
+    </div>
+    <div class="nav-links">
+      <a href="/dashIndex?LoginSession=0">Public dashboard</a>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Access</p>
+        <h1>Login</h1>
+        <p class="muted">Use the configured web account. Secrets stay on the device.</p>
+      </div>
+      <span class="badge">Protected tools require a session</span>
+    </section>
+
+    <form class="form-card" method="POST" name="loginForm" action="/Login">
+      <input name="LoginSession" type="hidden" value="0">
+      <label for="login">Login name</label>
+      <input id="login" name="login" placeholder="Login name" autocomplete="username" autofocus>
+      <label for="pwd">Password</label>
+      <input id="pwd" name="pwd" placeholder="Password" type="password" autocomplete="current-password">
+      <input type="submit" value="Login">
+    </form>
+  </main>
+</body>
 </html>
