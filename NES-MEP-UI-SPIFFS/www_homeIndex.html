@@ -1,42 +1,68 @@
-<html>
-	<head>
-		<link rel="stylesheet" type="text/css" href="style.css" />
-	</head>
-	<body>  
-		###FILE:/menu-include.html###
-		<form method="GET" name=MEPForm action="/SendMEP">
-			<input name=LoginSession type=hidden value=###LoginSession### />
-			<h1>Send RAW MEP request message</h1>
-            Note: Only send the message (m), don"t include the length (l), the sequence no. (s) and the digest (d):<br>llll &lt;m..m&gt; ssssssss dddddddddddddddd
-			<input name=RawMEPPackage placeholder="RAW MEP Package" />
-			<br>...or...<br>
-			<select name=PredefinedMEPPackage>
-				<option value="None">(Select pre-defined MEP Package)</option>
-				<option value="300001###MaxMEPReplyLengthAsHex###">BT01: General Manufacturer Information</option>
-				<option value="300015###MaxMEPReplyLengthAsHex###">BT21: Actual Register</option>
-				<option value="300017###MaxMEPReplyLengthAsHex###">BT23: Current Register Data</option>
-				<option value="30001C###MaxMEPReplyLengthAsHex###">BT28: Present Register Data</option>
-				<option value="300034###MaxMEPReplyLengthAsHex###">BT52: UTC Clock</option>
-				<option value="300803###MaxMEPReplyLengthAsHex###">ET03: Utility Information</option>
-				<option value="30080B###MaxMEPReplyLengthAsHex###">ET11: MFG Dimension Table</option>
-				<option value="30080D###MaxMEPReplyLengthAsHex###">ET13: MEP/M-Bus Device Configuration</option>
-				<option value="300832###MaxMEPReplyLengthAsHex###">ET50: MEP Inbound Data Space</option>
-			</select>
-			<input type=submit value="Send" />
-		</form>
-		<center>
-			<table id="header">
-				<tr>
-					<th>Index</th>
-					<th>Millis</th>
-					<th>Request</th>
-					<th>Tries</th>
-					<th width="50%">Response</th>
-					<th width="450">Decoded Request and Response</th>
-					<th>Next Action</th>
-				</tr>
-				###MEPQueue###
-			</table>
-		</center>
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 MEP Tools</title>
+  <link rel="stylesheet" type="text/css" href="style.css">
+</head>
+<body>
+  ###FILE:/menu-include.html###
+  <main class="app-shell">
+    <section class="page-hero">
+      <div>
+        <p class="eyebrow">Meter protocol</p>
+        <h1>MEP request tools</h1>
+        <p class="muted">Send predefined read requests or a raw MEP message, then inspect the queue and decoded response.</p>
+      </div>
+      <a class="button" href="/dashIndex?LoginSession=###LoginSession###">Open dashboard</a>
+    </section>
+
+    <form method="GET" name="MEPForm" action="/SendMEP" class="form-card">
+      <input name="LoginSession" type="hidden" value="###LoginSession###">
+      <h2>Send request</h2>
+      <p class="help">Raw mode expects only the message payload. Do not include length, sequence number, or digest.</p>
+      <label for="RawMEPPackage">Raw MEP package</label>
+      <input id="RawMEPPackage" name="RawMEPPackage" placeholder="RAW MEP package">
+      <label for="PredefinedMEPPackage">Predefined read request</label>
+      <select id="PredefinedMEPPackage" name="PredefinedMEPPackage">
+        <option value="None">Select pre-defined MEP package</option>
+        <option value="300001###MaxMEPReplyLengthAsHex###">BT01: General Manufacturer Information</option>
+        <option value="300015###MaxMEPReplyLengthAsHex###">BT21: Actual Register</option>
+        <option value="300017###MaxMEPReplyLengthAsHex###">BT23: Current Register Data</option>
+        <option value="30001C###MaxMEPReplyLengthAsHex###">BT28: Present Register Data</option>
+        <option value="300034###MaxMEPReplyLengthAsHex###">BT52: UTC Clock</option>
+        <option value="300803###MaxMEPReplyLengthAsHex###">ET03: Utility Information</option>
+        <option value="30080B###MaxMEPReplyLengthAsHex###">ET11: MFG Dimension Table</option>
+        <option value="30080D###MaxMEPReplyLengthAsHex###">ET13: MEP/M-Bus Device Configuration</option>
+        <option value="300832###MaxMEPReplyLengthAsHex###">ET50: MEP Inbound Data Space</option>
+      </select>
+      <input type="submit" value="Send MEP request">
+    </form>
+
+    <section class="panel" style="margin-top:16px">
+      <div class="page-hero" style="margin-top:0">
+        <div>
+          <p class="eyebrow">Queue</p>
+          <h2>Requests and responses</h2>
+        </div>
+        <span class="badge">Max reply length: ###MaxMEPReplyLengthAsHex###</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Index</th>
+            <th>Millis</th>
+            <th>Request</th>
+            <th>Tries</th>
+            <th>Response</th>
+            <th>Decoded request and response</th>
+            <th>Next action</th>
+          </tr>
+          ###MEPQueue###
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
 </html>

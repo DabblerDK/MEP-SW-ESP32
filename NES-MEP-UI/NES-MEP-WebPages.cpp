@@ -29,7 +29,7 @@ extern char mqtt_server[];
 extern char mqtt_user[];
 extern char mqtt_password[];
 extern int mqtt_connection_state;
-extern char mqtt_connection_state_text[];
+extern String mqtt_connection_state_text;
 
 extern byte MEPQueueNextIndex;
 extern ConsumptionDataStruct ConsumptionData;
@@ -47,7 +47,7 @@ String GetESP32DateTime(boolean JsonFormat)
 void HandleFileInclude(String *pageBuffer, String tag, String filename)
 {
   File IncludeFile;
-  if (pageBuffer->indexOf(tag) > 0) {
+  if (pageBuffer->indexOf(tag) >= 0) {
     IncludeFile = SPIFFS.open(filename, FILE_READ);
     if (IncludeFile) {
       Serial.printf("Replacing tag %s with contents of file %s\r\n", tag.c_str(), filename.c_str());
@@ -55,6 +55,31 @@ void HandleFileInclude(String *pageBuffer, String tag, String filename)
       IncludeFile.close();
     }
   }
+}
+
+void ReplaceTagIfPresent(String *pageBuffer, const char *tag, const String &value)
+{
+  if (pageBuffer->indexOf(tag) >= 0)
+    pageBuffer->replace(tag, value);
+}
+
+void ReplaceTagIfPresent(String *pageBuffer, const char *tag, const char *value)
+{
+  if (pageBuffer->indexOf(tag) >= 0)
+    pageBuffer->replace(tag, value);
+}
+
+void SendStaticFile(const char *filename, const char *contentType)
+{
+  File StaticFile = SPIFFS.open(filename, FILE_READ);
+  if (!StaticFile)
+  {
+    MyWebServer.send(404);
+    Serial.printf("Static file %s could not be opened. Returning 404\r\n", filename);
+    return;
+  }
+  MyWebServer.streamFile(StaticFile, contentType);
+  StaticFile.close();
 }
 
 String MEPQueue2HTML()
@@ -78,62 +103,27 @@ String MEPQueue2HTML()
 
 void RedirectWebRequest(String URL)
 {
+  long RedirectLoginSession = (URL == "/loginIndex") ? 0 : UserLoginSession;
   MyWebServer.sendHeader("Connection", "close");
-  MyWebServer.send(200, "text/html", "<meta http-equiv='refresh' content='0; URL="+URL+"?LoginSession="+String(UserLoginSession)+"'/>");
+  MyWebServer.send(200, "text/html", "<meta http-equiv='refresh' content='0; URL="+URL+"?LoginSession="+String(RedirectLoginSession)+"'/>");
 }
 
 void HandleGetDashDataWS()
 {
-  const char json[] PROGMEM = R"rawliteral(
-    {
-      "ESP_SW":"ESP32 MEP",
-      "ESP_SW_By":"dabbler.dk",
-      "ESP_SW_Version":"%s",
-      "Meter_Manufacturer":"%s",
-      "Meter_Model":"%s",
-      "Meter_SW_Version":"%i.%i",
-      "Utility_SN":"%s",
-      "CurrentDateTimeString":"%s",
-      "CurrentDateTime":"%s",
-      "Fwd_Act_Wh":%lu,
-      "Rev_Act_Wh":%lu,
-      "Fwd_W":%lu,
-      "Rev_W":%lu,
-      "Freq_mHz":%lu,
-      "L1_RMS_A":%lu,
-      "L2_RMS_A":%lu,
-      "L3_RMS_A":%lu,
-      "L1_RMS_V":%lu,
-      "L2_RMS_V":%lu,
-      "L3_RMS_V":%lu,
-      "L1_Fwd_W":%lu,
-      "L2_Fwd_W":%lu,
-      "L3_Fwd_W":%lu,
-      "L1_Rev_W":%lu,
-      "L2_Rev_W":%lu,
-      "L3_Rev_W":%lu,
-      "Fwd_Avg_W":%lu,
-      "Rev_Avg_W":%lu,
-      "L1_Fwd_Avg_W":%lu,
-      "L2_Fwd_Avg_W":%lu,
-      "L3_Fwd_Avg_W":%lu,
-      "L1_Rev_Avg_W":%lu,
-      "L2_Rev_Avg_W":%lu,
-      "L3_Rev_Avg_W":%lu
-    }
-  )rawliteral";
-  char pageBuffer[1024];
+  const char json[] PROGMEM = "{\"ESP_SW\":\"ESP32 MEP\",\"ESP_SW_By\":\"dabbler.dk\",\"ESP_SW_Version\":\"%s\",\"Meter_Manufacturer\":\"%s\",\"Meter_Model\":\"%s\",\"Meter_SW_Version\":\"%i.%i\",\"Utility_SN\":\"%s\",\"CurrentDateTimeString\":\"%s\",\"CurrentDateTime\":\"%s\",\"Fwd_Act_Wh\":%lu,\"Rev_Act_Wh\":%lu,\"Fwd_W\":%lu,\"Rev_W\":%lu,\"Freq_mHz\":%lu,\"L1_RMS_A\":%lu,\"L2_RMS_A\":%lu,\"L3_RMS_A\":%lu,\"L1_RMS_V\":%lu,\"L2_RMS_V\":%lu,\"L3_RMS_V\":%lu,\"L1_Fwd_W\":%lu,\"L2_Fwd_W\":%lu,\"L3_Fwd_W\":%lu,\"L1_Rev_W\":%lu,\"L2_Rev_W\":%lu,\"L3_Rev_W\":%lu,\"Fwd_Avg_W\":%lu,\"Rev_Avg_W\":%lu,\"L1_Fwd_Avg_W\":%lu,\"L2_Fwd_Avg_W\":%lu,\"L3_Fwd_Avg_W\":%lu,\"L1_Rev_Avg_W\":%lu,\"L2_Rev_Avg_W\":%lu,\"L3_Rev_Avg_W\":%lu}";
+  char pageBuffer[1536];
+  String currentDateTimeString = GetESP32DateTime(false);
+  String currentDateTimeJson = GetESP32DateTime(true);
   
-  MyWebServer.sendHeader("Connection", "close");
-  sprintf(pageBuffer,json,
+  snprintf_P(pageBuffer, sizeof(pageBuffer), json,
           compile_date,
           MeterInfo.BT01_Manufacturer,
           MeterInfo.BT01_Model,
           MeterInfo.BT01_MainFirmwareVersionNumber,
           MeterInfo.BT01_FirmwareRevisionNumber,
           MeterInfo.ET03_UtilitySerialNumber,
-          GetESP32DateTime(false).c_str(),
-          GetESP32DateTime(true).c_str(),
+          currentDateTimeString.c_str(),
+          currentDateTimeJson.c_str(),
           ConsumptionData.BT23_Fwd_Act_Wh,ConsumptionData.BT23_Rev_Act_Wh,
           ConsumptionData.BT28_Fwd_W,ConsumptionData.BT28_Rev_W,
           ConsumptionData.BT28_Freq_mHz,
@@ -143,7 +133,7 @@ void HandleGetDashDataWS()
           ConsumptionData.BT28_Rev_W_L1,ConsumptionData.BT28_Rev_W_L2,ConsumptionData.BT28_Rev_W_L3,
           ConsumptionData.BT28_Fwd_Avg_W,ConsumptionData.BT28_Rev_Avg_W,
           ConsumptionData.BT28_Fwd_Avg_W_L1,ConsumptionData.BT28_Fwd_Avg_W_L2,ConsumptionData.BT28_Fwd_Avg_W_L3,
-          ConsumptionData.BT28_Rev_Avg_W_L1,ConsumptionData.BT28_Rev_Avg_W_L2,ConsumptionData.BT28_Rev_Avg_W_L3),
+          ConsumptionData.BT28_Rev_Avg_W_L1,ConsumptionData.BT28_Rev_Avg_W_L2,ConsumptionData.BT28_Rev_Avg_W_L3);
   MyWebServer.send(200, "application/json", pageBuffer);
   Serial.printf("Serving web request: GetDashDataWS with Fwd_Act_Wh=%lu and Rev_Act_Wh=%lu\r\n",ConsumptionData.BT23_Fwd_Act_Wh,ConsumptionData.BT23_Rev_Act_Wh);
 }
@@ -175,26 +165,31 @@ void HandleWebRequest(String URL, String Filename, String ContentType, boolean V
   WebFile = SPIFFS.open(Filename, FILE_READ);
   if (WebFile)
   {
+    pageBuffer.reserve(WebFile.size() + 1024);
     pageBuffer = WebFile.readString();
     WebFile.close();
     HandleFileInclude(&pageBuffer, "###FILE:/menu-include.html###", "/www_menu-include.html");
-    pageBuffer.replace("###CurDateTime###", GetESP32DateTime(false));
-    pageBuffer.replace("###MEPQueue###", MEPQueue2HTML());
-    pageBuffer.replace("###LoginSession###", String(UserLoginSession));
-    pageBuffer.replace("###IP###", IP.toString());
-    pageBuffer.replace("###Version###", String(compile_date));
-    pageBuffer.replace("###wifi_ssid###", wifi_ssid);
-    pageBuffer.replace("###wifi_pwd###", wifi_password);
-    pageBuffer.replace("###user_login###", user_login);
-    pageBuffer.replace("###user_pwd###", user_password);
-    pageBuffer.replace("###mep_key###", mep_key);
-    pageBuffer.replace("###mqtt_enable###", String(mqtt_enable));
-    pageBuffer.replace("###mqtt_connection_state_text###", mqtt_connection_state_text);
-    pageBuffer.replace("###mqtt_topic###", mqtt_topic);
-    pageBuffer.replace("###mqtt_server###", mqtt_server);
-    pageBuffer.replace("###mqtt_user###", mqtt_user);
-    pageBuffer.replace("###mqtt_password###", mqtt_password);
-    pageBuffer.replace("###MaxMEPReplyLengthAsHex###", MaxMEPReplyLengthAsHex());
+    ReplaceTagIfPresent(&pageBuffer, "###CurDateTime###", GetESP32DateTime(false));
+    if (pageBuffer.indexOf("###MEPQueue###") >= 0)
+      pageBuffer.replace("###MEPQueue###", MEPQueue2HTML());
+    long PageLoginSession = 0;
+    if (VerifyLogin || (MyWebServer.arg("LoginSession") == String(SecretLoginSession)))
+      PageLoginSession = UserLoginSession;
+    ReplaceTagIfPresent(&pageBuffer, "###LoginSession###", String(PageLoginSession));
+    ReplaceTagIfPresent(&pageBuffer, "###IP###", IP.toString());
+    ReplaceTagIfPresent(&pageBuffer, "###Version###", String(compile_date));
+    ReplaceTagIfPresent(&pageBuffer, "###wifi_ssid###", wifi_ssid);
+    ReplaceTagIfPresent(&pageBuffer, "###wifi_pwd###", "");
+    ReplaceTagIfPresent(&pageBuffer, "###user_login###", user_login);
+    ReplaceTagIfPresent(&pageBuffer, "###user_pwd###", "");
+    ReplaceTagIfPresent(&pageBuffer, "###mep_key###", "");
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_enable###", String(mqtt_enable));
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_connection_state_text###", mqtt_connection_state_text);
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_topic###", mqtt_topic);
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_server###", mqtt_server);
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_user###", mqtt_user);
+    ReplaceTagIfPresent(&pageBuffer, "###mqtt_password###", "");
+    ReplaceTagIfPresent(&pageBuffer, "###MaxMEPReplyLengthAsHex###", MaxMEPReplyLengthAsHex());
     MyWebServer.send(200, ContentType, pageBuffer);
     Serial.printf("File %s sent as response to %s\r\n", Filename.c_str(), URL.c_str());
   }
@@ -240,7 +235,7 @@ boolean HandleLogin(String Login, String Password)
     LoggedIn = false;
   }
   Serial.printf("Login: '%s'\r\n",Login.c_str());
-  Serial.printf("Password: '%s'\r\n",Password.c_str());
+  Serial.printf("Password: [provided=%s]\r\n",Password.length() > 0 ? "yes" : "no");
   return LoggedIn;
 }
 // MQTT TEST IMPLEMENTATION
@@ -251,36 +246,40 @@ void StoreNewConfig(String ssid, String pwd, String userlogin, String userpwd, S
   
   Serial.printf("Storing new config in preferences:\r\n");
   Serial.printf("SSID: %s\r\n",ssid.c_str());
-  Serial.printf("Password: %s\r\n",pwd.c_str());
+  Serial.printf("Password: [configured=%s]\r\n",pwd.length() > 0 ? "updated" : "unchanged");
   preferences.putString("wifi_ssid",ssid);
-  preferences.putString("wifi_password",pwd);
+  if (pwd.length() > 0)
+    preferences.putString("wifi_password",pwd);
   
   Serial.printf("User login: %s\r\n",userlogin.c_str());
-  Serial.printf("User Password: %s\r\n",userpwd.c_str());
+  Serial.printf("User Password: [configured=%s]\r\n",userpwd.length() > 0 ? "updated" : "unchanged");
   preferences.putString("user_login",userlogin);
-  preferences.putString("user_password",userpwd);
+  if (userpwd.length() > 0)
+    preferences.putString("user_password",userpwd);
   Serial.printf("Mqtt_enable %d\r\n",mqttenable);
   Serial.printf("Mqtt server: %s\r\n",mqtttopic.c_str());
   Serial.printf("Mqtt server: %s\r\n",mqttserver.c_str());
   Serial.printf("Mqtt user: %s\r\n",mqttuser.c_str());
-  Serial.printf("Mqtt password: %s\r\n",mqttpassword.c_str());
+  Serial.printf("Mqtt password: [configured=%s]\r\n",mqttpassword.length() > 0 ? "updated" : "unchanged");
   preferences.putBool("mqtt_enable",mqttenable);
   preferences.putString("mqtt_topic",mqtttopic);
   preferences.putString("mqtt_server",mqttserver);
   preferences.putString("mqtt_user",mqttuser);
-  preferences.putString("mqtt_password",mqttpassword);
-  Serial.printf("MEP Key: %s\r\n",mepkey.c_str());
-  preferences.putString("mep_key",mepkey);
+  if (mqttpassword.length() > 0)
+    preferences.putString("mqtt_password",mqttpassword);
+  Serial.printf("MEP Key: [configured=%s]\r\n",mepkey.length() > 0 ? "updated" : "unchanged");
+  if (mepkey.length() > 0)
+    preferences.putString("mep_key",mepkey);
 }
 
 void SetupWebPages()
 {
   // SPIFFS pages that does not require authorization
   MyWebServer.on("/style.css",                 HTTP_GET,  []() {
-    HandleWebRequest("/style.css",  "/www_style.css",        "text/css", false);
+    SendStaticFile("/www_style.css", "text/css");
   });
   MyWebServer.on("/sevenSeg.js",               HTTP_GET,  []() {
-    HandleWebRequest("/sevenSeg.js",  "/www_sevenSeg.js",    "text/javascript", false);
+    SendStaticFile("/www_sevenSeg.js", "text/javascript");
   });
   MyWebServer.on("/loginIndex",                HTTP_GET,  []() {
     SecretLoginSession = random(LONG_MAX);
@@ -288,6 +287,12 @@ void SetupWebPages()
   });
   MyWebServer.on("/dashIndex",                 HTTP_GET,  []() {
     HandleWebRequest("/",           "/www_dashIndex.html",    "text/html", false);
+  });
+  MyWebServer.on("/d",                         HTTP_GET,  []() {
+    HandleWebRequest("/d",          "/www_dashIndex.html",    "text/html", false);
+  });
+  MyWebServer.on("/demoIndex",                 HTTP_GET,  []() {
+    HandleWebRequest("/demoIndex",  "/www_dashIndex.html",    "text/html", false);
   });
   MyWebServer.on("/getDashDataWS",             HTTP_GET,  []() {
     HandleGetDashDataWS();
@@ -309,7 +314,7 @@ void SetupWebPages()
   MyWebServer.on("/infoMqtt",                HTTP_GET,  []() {
     HandleWebRequest("/",           "/www_infoMqtt.html",  "text/html", false);
   });
-  MyWebServer.on("/Login",                     HTTP_GET, []() {
+  MyWebServer.on("/Login",                     HTTP_POST, []() {
     if(HandleLogin(MyWebServer.arg("login"),MyWebServer.arg("pwd")))
       RedirectWebRequest("/");
     else
@@ -328,7 +333,7 @@ void SetupWebPages()
       RedirectWebRequest("/loginIndex");    
   });
 
-  MyWebServer.on("/SavePreferencesAndRestart", HTTP_GET, []() {
+  MyWebServer.on("/SavePreferencesAndRestart", HTTP_POST, []() {
     if(CheckLogin())
     {
       bool mqttEnable=false;

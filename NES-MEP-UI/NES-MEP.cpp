@@ -280,8 +280,8 @@ boolean Decode0x001C(unsigned long ReplyLength,byte Reply[],long *FwdActiveWL1L2
 
 {
   byte A = ((MeterConfig.BT21_0 & 0b01000000) == 0b01000000) ? 3 : 0; // BT21_0_6
-  byte Offset = (A + 4) * MeterConfig.BT21_8;
-  if(ReplyLength <= Offset + 54*4) {
+  unsigned long Offset = (unsigned long)(A + 4) * MeterConfig.BT21_8;
+  if(ReplyLength < Offset + 55UL*4UL) {
     return false;
   }
   // All these are type NI_FMAT1 = 32 bit signed integer
@@ -394,9 +394,12 @@ boolean Decode0x080B(unsigned long ReplyLength,byte Reply[],byte *ET11_0,byte *E
 boolean Decode0x080D(unsigned long ReplyLength,byte Reply[],ET13_MBusInfoStruct MBusInfo[],byte *ET13_MEP_0,byte *ET13_MEP_1,byte *ET13_MEP_2,byte *ET13_MEP_3,word *ET13_MEP_4,byte *ET13_MEP_6,
                      byte *ET13_MEP_7,byte *ET13_MEP_8,byte ET13_MEP_9[])
 {
-  word Offset;
+  unsigned long Offset;
 
-  if(ReplyLength <= MeterConfig.ET11_0 * MeterConfig.ET11_1) {
+  if((MeterConfig.ET11_0 < 5) || (MeterConfig.ET11_1 < 66)) {
+    return false;
+  }
+  if(ReplyLength < 5UL * (unsigned long)MeterConfig.ET11_1) {
     return false;
   }
 
@@ -427,13 +430,14 @@ boolean Decode0x080D(unsigned long ReplyLength,byte Reply[],ET13_MBusInfoStruct 
   *ET13_MEP_6 = Reply[Offset + 6];
   *ET13_MEP_7 = Reply[Offset + 7];
   *ET13_MEP_8 = Reply[Offset + 8];
-  memcpy(ET13_MEP_9, Reply + Offset + 9, MeterConfig.ET11_1 - 9);
+  size_t MepCopyLength = min((size_t)57, (size_t)MeterConfig.ET11_1 - 9);
+  memcpy(ET13_MEP_9, Reply + Offset + 9, MepCopyLength);
   return true;
 }
 
 boolean Decode0x0832(unsigned long ReplyLength,byte Reply[],byte ET50_0[],byte *ET50_30,word ET50_31[],long ET50_43[],byte *ET50_67)
 {
-  if(ReplyLength <= 31) {
+  if(ReplyLength < 68) {
     return false;
   }
   memcpy(ET50_0, Reply, 30);
@@ -490,6 +494,9 @@ String BaudRate2String(byte Baud)
 String ReplyData2String(MEPQueueStruct *MEPQueue,byte MEPQueueReplyIndex, boolean UpdateDataStructures)
 {
   if(MEPQueue[MEPQueueReplyIndex].RequestLength < 8)
+    return "";
+
+  if(MEPQueue[MEPQueueReplyIndex].ReplyLength < 5)
     return "";
 
   if(MEPQueue[MEPQueueReplyIndex].Reply[2] != 0x00)

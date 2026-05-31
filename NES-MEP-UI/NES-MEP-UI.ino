@@ -63,7 +63,11 @@ extern MeterInfoStruct MeterInfo;
 extern ConsumptionDataStruct ConsumptionData;
 
 const char* host = "esp32-mep";
-uint32_t previousMillis; 
+const unsigned long WifiBootConnectTimeoutMillis = 30000;
+const unsigned long WifiReconnectIntervalMillis = 60000;
+uint32_t previousMillis;
+unsigned long LastWiFiReconnectAttemptMillis = 0;
+boolean WiFiWasConnected = false;
 byte InputBuffer[MaxMEPReplyLength];
 unsigned long InputBufferLength = 0;
 
@@ -74,6 +78,86 @@ unsigned long InputBufferLength = 0;
 
 bool PreferencesOk(void) {
   return(preferences.getString(host,"") == host);
+}
+
+bool IsEmptyCString(const char* value) {
+  return(value == NULL || value[0] == '\0');
+}
+
+void BeginConfiguredWiFi(void) {
+  if(IsEmptyCString(wifi_ssid)) {
+    Serial.println("No WiFi SSID configured; skipping STA connect");
+    return;
+  }
+
+  WiFi.mode(APMode ? WIFI_AP_STA : WIFI_STA);
+  LastWiFiReconnectAttemptMillis = millis();
+  Serial.printf("Connecting to WiFi SSID '%s'\r\n", wifi_ssid);
+  if(IsEmptyCString(wifi_password)) {
+    WiFi.begin(wifi_ssid);
+  }
+  else {
+    WiFi.begin(wifi_ssid,wifi_password);
+  }
+}
+
+void StartRecoveryAP(void) {
+  if(APMode) {
+    return;
+  }
+
+  Serial.print("Setting up AP (Access Point) ");
+  Serial.println(host);
+  WiFi.mode(IsEmptyCString(wifi_ssid) ? WIFI_AP : WIFI_AP_STA);
+  WiFi.softAP(host, "12345678"); // TO-DO: Brug host + måler SN som SSID og måler SN som password
+
+  IP = WiFi.softAPIP();
+  Serial.print("AP IP address: ");
+  Serial.println(IP);
+  UserLoginSession = SecretLoginSession; // We are always authenticated in AP mode
+  APMode = true;
+}
+
+void HandleWiFiConnected(void) {
+  IPAddress NewIP = WiFi.localIP();
+  if((!WiFiWasConnected) || (IP != NewIP)) {
+    IP = NewIP;
+    Serial.println("");
+    Serial.print("Connected to ");
+    Serial.println(wifi_ssid);
+    Serial.print("IP address: ");
+    Serial.println(IP);
+  }
+
+  if(APMode) {
+    Serial.println("Configured WiFi is available again; stopping recovery AP");
+    WiFi.softAPdisconnect(true);
+    APMode = false;
+  }
+
+  WiFiWasConnected = true;
+}
+
+void MaintainWiFiConnection(void) {
+  if(IsEmptyCString(wifi_ssid)) {
+    StartRecoveryAP();
+    return;
+  }
+
+  if(WiFi.status() == WL_CONNECTED) {
+    HandleWiFiConnected();
+    return;
+  }
+
+  if(WiFiWasConnected) {
+    Serial.println("Disconnected from WIFI access point; reconnecting in background");
+    WiFiWasConnected = false;
+  }
+
+  if((millis() < LastWiFiReconnectAttemptMillis) ||
+     (millis() - LastWiFiReconnectAttemptMillis >= WifiReconnectIntervalMillis)) {
+    BeginConfiguredWiFi();
+  }
 }
 
 void InitializePreferences(void) {
@@ -142,48 +226,33 @@ void setup(void) {
   }
 
   // Connect to WiFi network
-  Serial.printf("wifi_ssid: '%s'\r\nwifi_pwd: '%s'\r\n",wifi_ssid,wifi_password);
-  Serial.printf("user_login: '%s'\r\nuser_pwd: '%s'\r\n",user_login,user_password);
-  Serial.printf("mep_key: '%s'\r\n",mep_key);
+  Serial.printf("wifi_ssid: '%s'\r\nwifi_pwd: [configured=%s]\r\n",wifi_ssid,IsEmptyCString(wifi_password) ? "no" : "yes");
+  Serial.printf("user_login: '%s'\r\nuser_pwd: [configured=%s]\r\n",user_login,IsEmptyCString(user_password) ? "no" : "yes");
+  Serial.printf("mep_key: [configured=%s]\r\n",IsEmptyCString(mep_key) ? "no" : "yes");
   Serial.printf("mqtt_enable: %d\r\nmqtt_server: %s\r\n", mqtt_enable,mqtt_server);
-  Serial.printf("mqtt_user: %s\r\nmqtt_pw: %s\r\n", mqtt_user, mqtt_password);
+  Serial.printf("mqtt_user: %s\r\nmqtt_pw: [configured=%s]\r\n", mqtt_user, IsEmptyCString(mqtt_password) ? "no" : "yes");
 
-  if(wifi_password == "") {
-    WiFi.begin(wifi_ssid);
-  }
-  else {
-    WiFi.begin(wifi_ssid,wifi_password);
-  } 
+  BeginConfiguredWiFi();
   Serial.println("");
   
-  // Wait for connection
+  // Wait briefly at boot for configured WiFi; if it is unavailable, start AP+STA and keep retrying in loop().
   previousMillis = millis();
-  while (WiFi.status() != WL_CONNECTED) {
+  while ((!IsEmptyCString(wifi_ssid)) && (WiFi.status() != WL_CONNECTED)) {
     delay(500);
     Serial.print(".");
     
-    if((millis()-previousMillis > 30000) || String(wifi_ssid) == "") {
-      Serial.print("Setting up AP (Access Point) ");
-      Serial.println(host);
-      WiFi.softAP(host, "12345678"); // TO-DO: Brug host + måler SN som SSID og måler SN som password
-
-      IP = WiFi.softAPIP();
-      Serial.print("AP IP address: ");
-      Serial.println(IP);
-      UserLoginSession = SecretLoginSession; // We are always authenticated in AP mode
-      APMode = true;
+    if(millis()-previousMillis > WifiBootConnectTimeoutMillis) {
+      StartRecoveryAP();
       break;
     }
   }
 
-  if(WiFi.status() == WL_CONNECTED)
+  if(IsEmptyCString(wifi_ssid)) {
+    StartRecoveryAP();
+  }
+  else if(WiFi.status() == WL_CONNECTED)
   {
-    IP = WiFi.localIP();
-    Serial.println("");
-    Serial.print("Connected to ");
-    Serial.println(wifi_ssid);
-    Serial.print("IP address: ");
-    Serial.println(IP);
+    HandleWiFiConnected();
   }
    
   /*use mdns for host name resolution*/
@@ -231,55 +300,53 @@ void SerialEvent2() {
 void loop(void) {
   byte j;
 
-  if((!APMode) && (WiFi.status() != WL_CONNECTED)) {
-    Serial.println("Disconnected from WIFI access point");
-    Serial.println("Reconnecting...");
-    if(wifi_password == "") {
-      WiFi.begin(wifi_ssid);
-    }
-    else {
-      WiFi.begin(wifi_ssid,wifi_password);
-    } 
-    delay(30000);
-    Serial.println("");
-  }
+  MaintainWiFiConnection();
 
   if(mqtt_enable) {
     static unsigned long LastMQTTSentMillis = 0;
-    mqttclient.loop();
-    if(millis() - LastMQTTSentMillis > 10000) {
-      mqtt_connection_state = mqttclient.state(); // getting connection state every 10 seconds
-      //make MQTT status readable
-      if (mqtt_connection_state == 0) {
-        mqtt_connection_state_text = "Connected";
-      } else if (mqtt_connection_state == 1)  {
-        mqtt_connection_state_text = "Wrong MQTT protocol version";
-      } else if (mqtt_connection_state == 2)  {
-        mqtt_connection_state_text = "Bad client ID";
-      } else if (mqtt_connection_state == 3)  {
-        mqtt_connection_state_text = "Server cant accept connection";
-      } else if (mqtt_connection_state == 4)  {
-        mqtt_connection_state_text = "User/pass rejected";
-      } else if (mqtt_connection_state == 5)  {
-        mqtt_connection_state_text = "Not authed";
-      } else if (mqtt_connection_state == -4)  {
-        mqtt_connection_state_text = "Server not responding";
-      } else if (mqtt_connection_state == -3)  {
-        mqtt_connection_state_text = "Connection broken";
-      } else if (mqtt_connection_state == -2)  {
-        mqtt_connection_state_text = "Network failed";
-      } else if (mqtt_connection_state == -1)  {
-        mqtt_connection_state_text = "Disconnected cleanly";
-      } else {
-        mqtt_connection_state_text = "Hakuna?";
+    if(WiFi.status() != WL_CONNECTED) {
+      if(mqttclient.connected()) {
+        mqttclient.disconnect();
       }
+      mqtt_connection_state_text = "Waiting for WiFi";
+      LastMQTTSentMillis = millis();
+    }
+    else {
+      mqttclient.loop();
+      if(millis() - LastMQTTSentMillis > 10000) {
+        mqtt_connection_state = mqttclient.state(); // getting connection state every 10 seconds
+        //make MQTT status readable
+        if (mqtt_connection_state == 0) {
+          mqtt_connection_state_text = "Connected";
+        } else if (mqtt_connection_state == 1)  {
+          mqtt_connection_state_text = "Wrong MQTT protocol version";
+        } else if (mqtt_connection_state == 2)  {
+          mqtt_connection_state_text = "Bad client ID";
+        } else if (mqtt_connection_state == 3)  {
+          mqtt_connection_state_text = "Server cant accept connection";
+        } else if (mqtt_connection_state == 4)  {
+          mqtt_connection_state_text = "User/pass rejected";
+        } else if (mqtt_connection_state == 5)  {
+          mqtt_connection_state_text = "Not authed";
+        } else if (mqtt_connection_state == -4)  {
+          mqtt_connection_state_text = "Server not responding";
+        } else if (mqtt_connection_state == -3)  {
+          mqtt_connection_state_text = "Connection broken";
+        } else if (mqtt_connection_state == -2)  {
+          mqtt_connection_state_text = "Network failed";
+        } else if (mqtt_connection_state == -1)  {
+          mqtt_connection_state_text = "Disconnected cleanly";
+        } else {
+          mqtt_connection_state_text = "Hakuna?";
+        }
 
-      if (!mqttclient.connected()) { // if disconnected
-        MqttConnect(); // reconnect
-        delay(500);
-      } else {
-        MqttReadSendSensorData();
-        LastMQTTSentMillis=millis();
+        if (!mqttclient.connected()) { // if disconnected
+          MqttConnect(); // reconnect
+          LastMQTTSentMillis=millis();
+        } else {
+          MqttReadSendSensorData();
+          LastMQTTSentMillis=millis();
+        }
       }
     }
   }
@@ -434,11 +501,17 @@ void loop(void) {
 
 void MqttSetup() {
   mqttclient.setServer(mqtt_server, 1883);
+  mqttclient.setSocketTimeout(2);
   MqttConnect();
 
 }
 
 void MqttConnect() {
+  if(WiFi.status() != WL_CONNECTED) {
+    mqtt_connection_state_text = "Waiting for WiFi";
+    return;
+  }
+
   if (!mqttclient.connected()) {
     bool mqttConnectResult=false;
     Serial.print("Reconnecting to MQTT broker... ");
@@ -447,7 +520,7 @@ void MqttConnect() {
     localMqttUser.trim(); //remove spaces
     
     char will_topic[100];
-    sprintf(will_topic, "%s/lwt", mqtt_topic);
+    snprintf(will_topic, sizeof(will_topic), "%s/lwt", mqtt_topic);
     if (localMqttUser.isEmpty())
     {
       Serial.printf("mqtt connect without credentials\r\n");
@@ -479,8 +552,8 @@ void MqttReadSendSensorData() {
 
   Serial.printf("Is connected to mqtt: %d\r\n", mqttclient.connected());
 
-  sprintf(mqtt_topic_data, "%s/sensors/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/sensors/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"L1_RMS_A\":%lu,\"L2_RMS_A\":%lu,\"L3_RMS_A\":%lu,\
 \"L1_RMS_V\":%lu,\"L2_RMS_V\":%lu,\"L3_RMS_V\":%lu,\
 \"L1_PF_Fac\":%lu,\"L2_PF_Fac\":%lu,\"L3_PF_Fac\":%lu,\
@@ -493,7 +566,7 @@ void MqttReadSendSensorData() {
   );
 
   Serial.printf("Is connected to mqtt: %d\r\n", mqttclient.connected());
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
 
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
@@ -502,14 +575,14 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionTotal/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionTotal/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Fwd_Act_Wh\":%lu,\"Rev_Act_Wh\":%lu\
 }",\
       ConsumptionData.BT23_Fwd_Act_Wh, ConsumptionData.BT23_Rev_Act_Wh
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -517,8 +590,8 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionFwd/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionFwd/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Fwd_W\":%lu,\
 \"Fwd_Avg_W\":%lu,\
 \"L1_Fwd_W\":%lu,\"L2_Fwd_W\":%lu,\"L3_Fwd_W\":%lu,\
@@ -530,7 +603,7 @@ void MqttReadSendSensorData() {
   ConsumptionData.BT28_Fwd_Avg_W_L1, ConsumptionData.BT28_Fwd_Avg_W_L2, ConsumptionData.BT28_Fwd_Avg_W_L3
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -538,8 +611,8 @@ void MqttReadSendSensorData() {
         Serial.printf("Sent NOK\r\n");
   }
 
-  sprintf(mqtt_topic_data, "%s/meterConsumptionRev/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/meterConsumptionRev/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Rev_W\":%lu,\
 \"Rev_Avg_W\":%lu,\
 \"L1_Rev_W\":%lu,\"L2_Rev_W\":%lu,\"L3_Rev_W\":%lu,\
@@ -551,7 +624,7 @@ void MqttReadSendSensorData() {
   ConsumptionData.BT28_Rev_Avg_W_L1, ConsumptionData.BT28_Rev_Avg_W_L2, ConsumptionData.BT28_Rev_Avg_W_L3
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }
@@ -560,14 +633,14 @@ void MqttReadSendSensorData() {
   }
 
 
-  sprintf(mqtt_topic_data, "%s/frequency/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
-  sprintf(mqtt_payload_data, "{\
+  snprintf(mqtt_topic_data, sizeof(mqtt_topic_data), "%s/frequency/mydatajson", mqtt_topic); //CREATE TOPIC FOR CURRENT DEVICENAME (Can use another variable than deviceId, thats already in use in program)
+  snprintf(mqtt_payload_data, sizeof(mqtt_payload_data), "{\
 \"Freq_mHz\":%lu\
 }",\
      ConsumptionData.BT28_Freq_mHz
   );
 
-  Serial.printf("mqtt data \r\ntopic: %s\r\npayload: %s\r\n", mqtt_topic_data, mqtt_payload_data);
+  Serial.printf("mqtt publish topic: %s (%u bytes)\r\n", mqtt_topic_data, strlen(mqtt_payload_data));
   if (mqttclient.publish(mqtt_topic_data, mqtt_payload_data)) {
     Serial.printf("Sent OK\r\n");
   }

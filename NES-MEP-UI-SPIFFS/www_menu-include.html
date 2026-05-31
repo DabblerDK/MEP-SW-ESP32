@@ -1,13 +1,17 @@
-<table id="header">
-	<tr>
-		<td>&nbsp;<a href="/dashIndex?LoginSession=###LoginSession###">Dashboard</a>&nbsp;</td>
-		<td>&nbsp;<a href="/?LoginSession=###LoginSession###">Home</a>&nbsp;</td>
-		<td>&nbsp;<a href="/setupIndex?LoginSession=###LoginSession###">Configure</a>&nbsp;</td>
-		<td>&nbsp;<a href="/otaIndex?LoginSession=###LoginSession###">Upload firmware</a>&nbsp;</td>
-		<td>&nbsp;<a href="/loginIndex?LoginSession=###LoginSession###">Logout</a>&nbsp;</td>
-		<td background="#f1f1f1">&nbsp;</td>
-		<td>&nbsp;<a href="https://www.dabbler.dk/" target="_blank">NES MEP, version: ###Version### - https://www.dabbler.dk/</a>&nbsp;</td>
-		<td background="#f1f1f1">&nbsp;</td>
-		<td>&nbsp;Current GMT time: <div id="CurrentDateTime" style="display: inline">###CurDateTime###</div>&nbsp;</td>
-	</tr>
-</table>
+<nav class="device-nav" aria-label="Device navigation">
+  <div class="device-nav__top">
+    <div class="brand">
+      <strong>ESP32 MEP Power</strong>
+      <span>Firmware ###Version### · dabbler.dk</span>
+    </div>
+    <div class="nav-meta">GMT <span id="CurrentDateTime">###CurDateTime###</span> · IP ###IP###</div>
+  </div>
+  <div class="nav-links">
+    <a href="/dashIndex?LoginSession=###LoginSession###">Dashboard</a>
+    <a href="/?LoginSession=###LoginSession###">MEP Tools</a>
+    <a href="/setupIndex?LoginSession=###LoginSession###">Configure</a>
+    <a href="/otaIndex?LoginSession=###LoginSession###">Upload</a>
+    <a href="/infoMqtt?LoginSession=###LoginSession###">MQTT Info</a>
+    <a href="/loginIndex?LoginSession=0">Logout</a>
+  </div>
+</nav>
